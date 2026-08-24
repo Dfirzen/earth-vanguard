@@ -34,6 +34,7 @@ export class UIManager {
     this.stageGridEl = document.getElementById('stage-select-grid');
     this.previewTitleEl = document.getElementById('preview-stage-title');
     this.previewBossEl = document.getElementById('preview-stage-boss');
+    this.stageSelectWorldTitleEl = this.screenStageSelect ? this.screenStageSelect.querySelector('h2.menu-title') : null;
   }
 
   showScreen(screenName) {
@@ -52,7 +53,10 @@ export class UIManager {
     if (screenName === 'victory') this.screenVictory.classList.remove('hidden');
   }
 
-  populateStageSelect(stages, unlockedStage, selectedStage, onSelectCallback) {
+  populateStageSelect(stages, unlockedStage, selectedStage, onSelectCallback, worldName = null) {
+    if (this.stageSelectWorldTitleEl && worldName) {
+      this.stageSelectWorldTitleEl.textContent = worldName;
+    }
     if (!this.stageGridEl) return;
     this.stageGridEl.innerHTML = '';
 

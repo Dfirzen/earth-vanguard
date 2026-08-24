@@ -1,4 +1,4 @@
-import { WORLD_1_STAGES, getStageConfig } from './stages/world1.js';
+import { WorldManager } from './stages/worldManager.js';
 import { getRandomEliteConfig } from './stages/bossRegistry.js';
 import { AssetLoader } from './assetLoader.js';
 import { InputManager } from './input.js';
@@ -12,14 +12,14 @@ import { UIManager } from './ui.js';
 import { AudioManager } from './audio.js';
 
 /**
- * Orquestrador Principal do Jogo (Game) — Versão 1.1 (Elite Enemies & Web Audio API)
+ * Orquestrador Principal do Jogo (Game) — Versão 1.2 (WorldManager & AttackRegistry)
  * 
  * Funcionalidades:
- * - Ciclo de vida completo das 10 Fases do Mundo 1
+ * - Ciclo de vida completo das 10 Fases do Mundo 1 via WorldManager
  * - Sistema de ELITE ENEMIES (mini-bosses antigos retornam a partir da Fase 4 com HP reduzido e Power-Up 100% garantido)
  * - Sistema centralizado de áudio com Web Audio API (SFX procedural e BGM contínua)
  * - Cadência do jogador em 0.1s (~10 disparos/s)
- * - Seleção de Fases e persistência de desbloqueio em localStorage
+ * - Seleção de Fases e persistência de desbloqueio retrocompatível
  * - Encontros com 9 Mini-Bosses e o Boss Final TERRA BREAKER em 3 Fases
  */
 
@@ -33,6 +33,7 @@ export class Game {
     this.height = canvas.height;
 
     // Módulos
+    this.worldManager = new WorldManager();
     this.assetLoader = new AssetLoader();
     this.audio = new AudioManager();
     this.input = new InputManager(canvas);
@@ -52,9 +53,9 @@ export class Game {
     this.state = 'MENU'; // 'MENU', 'STAGE_SELECT', 'PLAYING', 'GAMEOVER', 'STAGE_CLEAR', 'VICTORY'
     this.score = 0;
     this.highScore = parseInt(localStorage.getItem('earth_vanguard_highscore') || '0', 10);
-    this.unlockedStage = parseInt(localStorage.getItem('earth_vanguard_unlocked_stage') || '1', 10);
+    this.currentWorldId = 1;
     this.currentStageNumber = 1;
-    this.currentStageConfig = getStageConfig(1);
+    this.currentStageConfig = this.worldManager.getStage(this.currentWorldId, 1);
 
     // Sistema de Contador de Power-Up (10 abates comuns = 1 Power-Up Carrier)
     this.powerupKills = 0;
@@ -109,11 +110,11 @@ export class Game {
 
     // Menu Principal
     document.getElementById('btn-play').addEventListener('click', () => {
-      this.startStage(this.unlockedStage);
+      this.startStage(this.worldManager.getUnlockedStage(this.currentWorldId), this.currentWorldId);
     });
 
     document.getElementById('btn-stage-select').addEventListener('click', () => {
-      this.openStageSelect();
+      this.openStageSelect(this.currentWorldId);
     });
 
     document.getElementById('btn-how-to-play').addEventListener('click', () => {
@@ -126,20 +127,20 @@ export class Game {
       this.ui.showScreen('menu');
     });
 
-    // Seleção de Fases
+    // Tela de Seleção de Fases
     document.getElementById('btn-stageselect-back').addEventListener('click', () => {
       this.state = 'MENU';
       this.audio.playMusic('menu');
       this.ui.showScreen('menu');
     });
 
-    // Game Over
+    // Tela de Game Over
     document.getElementById('btn-restart').addEventListener('click', () => {
-      this.startStage(this.currentStageNumber);
+      this.startStage(this.currentStageNumber, this.currentWorldId);
     });
 
     document.getElementById('btn-gameover-stageselect').addEventListener('click', () => {
-      this.openStageSelect();
+      this.openStageSelect(this.currentWorldId);
     });
 
     document.getElementById('btn-gameover-menu').addEventListener('click', () => {
@@ -148,48 +149,38 @@ export class Game {
       this.ui.showScreen('menu');
     });
 
-    // Fase Concluída (Fases 1 a 9)
-    const btnNextStage = document.getElementById('btn-next-stage');
-    if (btnNextStage) {
-      btnNextStage.addEventListener('click', () => {
-        const nextStage = Math.min(10, this.currentStageNumber + 1);
-        this.startStage(nextStage);
-      });
-    }
+    // Tela de Fase Concluída (Stage Clear)
+    document.getElementById('btn-next-stage').addEventListener('click', () => {
+      const stages = this.worldManager.getWorldStages(this.currentWorldId);
+      if (this.currentStageNumber < stages.length) {
+        this.startStage(this.currentStageNumber + 1, this.currentWorldId);
+      } else {
+        this.openStageSelect(this.currentWorldId);
+      }
+    });
 
-    const btnStageClearSelect = document.getElementById('btn-stageclear-select');
-    if (btnStageClearSelect) {
-      btnStageClearSelect.addEventListener('click', () => {
-        this.openStageSelect();
-      });
-    }
+    document.getElementById('btn-stageclear-select').addEventListener('click', () => {
+      this.openStageSelect(this.currentWorldId);
+    });
 
-    const btnStageClearMenu = document.getElementById('btn-stageclear-menu');
-    if (btnStageClearMenu) {
-      btnStageClearMenu.addEventListener('click', () => {
-        this.state = 'MENU';
-        this.audio.playMusic('menu');
-        this.ui.showScreen('menu');
-      });
-    }
+    document.getElementById('btn-stageclear-menu').addEventListener('click', () => {
+      this.state = 'MENU';
+      this.audio.playMusic('menu');
+      this.ui.showScreen('menu');
+    });
 
-    // Vitória do Mundo 1 (Fase 10 - Terra Breaker)
-    const btnNextWorld = document.getElementById('btn-next-world');
-    if (btnNextWorld) {
-      btnNextWorld.addEventListener('click', () => {
-        alert('MUNDO 2 EM DESENVOLVIMENTO!\nParabéns por libertar a Terra e derrotar o Terra Breaker!');
-      });
-    }
+    // Tela de Vitória do Mundo 1
+    document.getElementById('btn-next-world').addEventListener('click', () => {
+      // Por enquanto reinicia o Mundo 1 até a chegada do Mundo 2
+      this.startStage(1, this.currentWorldId);
+    });
 
-    const btnVictoryStageSelect = document.getElementById('btn-victory-stageselect');
-    if (btnVictoryStageSelect) {
-      btnVictoryStageSelect.addEventListener('click', () => {
-        this.openStageSelect();
-      });
-    }
+    document.getElementById('btn-victory-stageselect').addEventListener('click', () => {
+      this.openStageSelect(this.currentWorldId);
+    });
 
     document.getElementById('btn-victory-restart').addEventListener('click', () => {
-      this.startStage(1);
+      this.startStage(1, this.currentWorldId);
     });
 
     document.getElementById('btn-victory-menu').addEventListener('click', () => {
@@ -199,23 +190,29 @@ export class Game {
     });
   }
 
-  openStageSelect() {
+  openStageSelect(worldId = 1) {
+    this.currentWorldId = worldId;
     this.state = 'STAGE_SELECT';
     this.audio.playMusic('menu');
     this.ui.showScreen('stage_select');
+    const world = this.worldManager.getWorld(worldId);
+    const stages = this.worldManager.getWorldStages(worldId);
+    const unlocked = this.worldManager.getUnlockedStage(worldId);
     this.ui.populateStageSelect(
-      WORLD_1_STAGES,
-      this.unlockedStage,
+      stages,
+      unlocked,
       this.currentStageNumber,
       (selectedStageNum) => {
-        this.startStage(selectedStageNum);
-      }
+        this.startStage(selectedStageNum, this.currentWorldId);
+      },
+      world ? world.name : null
     );
   }
 
-  startStage(stageNumber) {
+  startStage(stageNumber, worldId = this.currentWorldId || 1) {
+    this.currentWorldId = worldId;
     this.currentStageNumber = stageNumber;
-    this.currentStageConfig = getStageConfig(stageNumber);
+    this.currentStageConfig = this.worldManager.getStage(worldId, stageNumber);
 
     // Inicia música da fase
     this.audio.playMusic('gameplay');
@@ -640,12 +637,10 @@ export class Game {
     this.enemies.length = 0;
     this.activeElite = null;
 
-    if (this.currentStageNumber < 10) {
+    const stages = this.worldManager.getWorldStages(this.currentWorldId);
+    if (this.currentStageNumber < stages.length) {
       const nextStage = this.currentStageNumber + 1;
-      if (nextStage > this.unlockedStage) {
-        this.unlockedStage = nextStage;
-        localStorage.setItem('earth_vanguard_unlocked_stage', String(this.unlockedStage));
-      }
+      this.worldManager.unlockStage(this.currentWorldId, nextStage);
       this.triggerStageClear();
     } else {
       this.triggerVictory();
