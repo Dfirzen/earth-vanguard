@@ -1,0 +1,90 @@
+# ==========================================
+# SEGURANÇA & CREDENCIAIS (NUNCA ENVIAR)
+# ==========================================
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.cert
+*.crt
+*.pfx
+*.p12
+*.kdbx
+*.passwd
+*credential*
+*secret*
+*token*
+credentials.json
+auth.json
+config.local.json
+
+# ==========================================
+# SCRIPTS LOCAIS & EXECUTÁVEIS
+# ==========================================
+*.bat
+*.cmd
+*.ps1
+*.sh
+*.exe
+*.msi
+*.dll
+
+# ==========================================
+# DEPENDÊNCIAS & PACOTES
+# ==========================================
+node_modules/
+jspm_packages/
+.pnp
+.pnp.js
+
+# ==========================================
+# BUILDS & CACHE
+# ==========================================
+dist/
+dist-ssr/
+build/
+out/
+.vite/
+.cache/
+*.tsbuildinfo
+
+# ==========================================
+# LOGS & DEPURAÇÃO
+# ==========================================
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ==========================================
+# EDITORES & IDES
+# ==========================================
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.sublime-project
+*.sublime-workspace
+
+# ==========================================
+# SISTEMA OPERACIONAL
+# ==========================================
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+._*
+$RECYCLE.BIN/
+
+# ==========================================
+# FERRAMENTAS DE IA / AGENTES
+# ==========================================
+.agents/
+.gemini/
+.claude/

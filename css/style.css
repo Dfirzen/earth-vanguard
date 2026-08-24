@@ -1,0 +1,403 @@
+@import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=Press+Start+2P&display=swap');
+
+:root {
+  --color-bg: #070913;
+  --color-primary: #00f0ff;
+  --color-primary-glow: rgba(0, 240, 255, 0.4);
+  --color-secondary: #ff0077;
+  --color-secondary-glow: rgba(255, 0, 119, 0.4);
+  --color-accent: #ffb703;
+  --color-accent-glow: rgba(255, 183, 3, 0.4);
+  --color-danger: #ff2a2a;
+  --color-surface: rgba(13, 18, 36, 0.85);
+  --color-surface-border: rgba(0, 240, 255, 0.3);
+  --font-pixel: 'Press Start 2P', monospace;
+  --font-tech: 'Chakra Petch', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body {
+  background-color: var(--color-bg);
+  background-image: 
+    radial-gradient(circle at 50% 20%, rgba(16, 32, 64, 0.6) 0%, rgba(4, 6, 15, 0.95) 70%),
+    linear-gradient(to bottom, #030712, #080e22);
+  color: #ffffff;
+  font-family: var(--font-tech);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+}
+
+/* Container do Jogo */
+#game-wrapper {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100vw;
+  height: 100vh;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+/* Moldura Arcade */
+#arcade-cabinet {
+  position: relative;
+  width: min(92vw, calc(94vh * (360 / 640)));
+  height: min(94vh, calc(92vw * (640 / 360)));
+  box-shadow: 
+    0 0 30px rgba(0, 240, 255, 0.15),
+    0 0 60px rgba(255, 0, 119, 0.1),
+    inset 0 0 15px rgba(0, 0, 0, 0.8);
+  border: 3px solid var(--color-surface-border);
+  border-radius: 12px;
+  overflow: hidden;
+  background-color: #000000;
+}
+
+/* Canvas do Jogo */
+#game-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  cursor: crosshair;
+}
+
+/* Efeito sutil CRT / Scanlines */
+.scanlines-overlay {
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    rgba(18, 16, 16, 0) 50%, 
+    rgba(0, 0, 0, 0.25) 50%
+  );
+  background-size: 100% 4px;
+  z-index: 10;
+  opacity: 0.6;
+}
+
+.crt-vignette {
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.7);
+  z-index: 11;
+}
+
+/* Camadas de Interface (UI Overlays) */
+.ui-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+  text-align: center;
+  transition: opacity 0.3s ease, visibility 0.3s ease;
+  background: rgba(4, 8, 20, 0.85);
+  backdrop-filter: blur(6px);
+}
+
+.ui-overlay.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Telas / Menus */
+.menu-title {
+  font-family: var(--font-pixel);
+  font-size: clamp(1.1rem, 4.5vw, 1.6rem);
+  line-height: 1.4;
+  color: #ffffff;
+  text-shadow: 
+    0 0 10px var(--color-primary),
+    0 0 20px var(--color-primary-glow),
+    2px 2px 0px #ff0077;
+  margin-bottom: 8px;
+  letter-spacing: 1px;
+}
+
+.menu-subtitle {
+  font-size: clamp(0.75rem, 2.5vw, 0.95rem);
+  color: #8fa3c7;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-bottom: 30px;
+}
+
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 80%;
+  max-width: 240px;
+}
+
+/* Botões Arcade */
+.arcade-btn {
+  font-family: var(--font-pixel);
+  font-size: 0.75rem;
+  padding: 14px 20px;
+  border: 2px solid var(--color-primary);
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.15), rgba(7, 18, 45, 0.7));
+  color: #ffffff;
+  border-radius: 6px;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.2s ease;
+  text-shadow: 0 0 5px rgba(255, 255, 255, 0.6);
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.arcade-btn:hover, .arcade-btn:focus-visible {
+  background: linear-gradient(135deg, var(--color-primary), #0099bb);
+  color: #030712;
+  box-shadow: 0 0 20px var(--color-primary-glow);
+  transform: translateY(-2px);
+}
+
+.arcade-btn:active {
+  transform: translateY(1px);
+}
+
+.arcade-btn.secondary {
+  border-color: #8fa3c7;
+  background: rgba(143, 163, 199, 0.1);
+  box-shadow: none;
+}
+
+.arcade-btn.secondary:hover {
+  background: #8fa3c7;
+  color: #040814;
+}
+
+/* Modal Como Jogar */
+.modal-card {
+  background: var(--color-surface);
+  border: 2px solid var(--color-primary);
+  border-radius: 10px;
+  padding: 20px;
+  width: 90%;
+  max-width: 310px;
+  text-align: left;
+  box-shadow: 0 0 25px rgba(0, 240, 255, 0.3);
+}
+
+.modal-title {
+  font-family: var(--font-pixel);
+  font-size: 0.85rem;
+  color: var(--color-accent);
+  margin-bottom: 16px;
+  text-align: center;
+}
+
+.instructions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 0.8rem;
+  color: #d1dced;
+  line-height: 1.4;
+  margin-bottom: 20px;
+}
+
+.instruction-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.instruction-key {
+  font-family: var(--font-pixel);
+  font-size: 0.65rem;
+  background: rgba(0, 240, 255, 0.2);
+  border: 1px solid var(--color-primary);
+  padding: 3px 6px;
+  border-radius: 4px;
+  color: var(--color-primary);
+  white-space: nowrap;
+}
+
+/* HUD Overlay Direto (caso necessário renderizar em DOM ou via Canvas) */
+.game-stats {
+  margin: 15px 0 25px 0;
+  font-family: var(--font-pixel);
+  font-size: 0.8rem;
+  color: var(--color-accent);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.2);
+  padding-bottom: 4px;
+}
+
+.victory-title {
+  color: #00ff88;
+  text-shadow: 0 0 15px rgba(0, 255, 136, 0.8), 2px 2px 0px #044b2a;
+}
+
+.stageclear-title {
+  color: var(--color-primary);
+  text-shadow: 0 0 15px var(--color-primary-glow), 2px 2px 0px #09526b;
+}
+
+.gameover-title {
+  color: var(--color-danger);
+  text-shadow: 0 0 15px rgba(255, 42, 42, 0.8), 2px 2px 0px #4d0000;
+}
+
+/* Grade de Seleção de Fases (Mundo 1) */
+.stage-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  width: 100%;
+  max-width: 320px;
+  margin-bottom: 12px;
+}
+
+.stage-btn {
+  font-family: var(--font-pixel);
+  font-size: 0.65rem;
+  padding: 10px 4px;
+  background: rgba(13, 24, 52, 0.85);
+  border: 2px solid rgba(0, 240, 255, 0.35);
+  border-radius: 6px;
+  color: #ffffff;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.15s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.stage-btn:hover:not(.locked) {
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.3), rgba(0, 153, 187, 0.5));
+  border-color: var(--color-primary);
+  transform: translateY(-2px);
+  box-shadow: 0 0 12px var(--color-primary-glow);
+}
+
+.stage-btn.selected {
+  border-color: var(--color-accent);
+  background: linear-gradient(135deg, rgba(255, 183, 3, 0.25), rgba(13, 24, 52, 0.9));
+  box-shadow: 0 0 15px var(--color-accent-glow);
+}
+
+.stage-btn.locked {
+  background: rgba(20, 24, 36, 0.5);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #57606f;
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.stage-btn.boss-stage:not(.locked) {
+  border-color: #ff0055;
+  box-shadow: 0 0 10px rgba(255, 0, 85, 0.3);
+}
+
+.stage-btn.boss-stage:hover:not(.locked) {
+  background: linear-gradient(135deg, rgba(255, 0, 85, 0.4), rgba(13, 24, 52, 0.8));
+  border-color: #ff0055;
+  box-shadow: 0 0 15px rgba(255, 0, 85, 0.6);
+}
+
+/* Card de Prévia da Fase Selecionada */
+.stage-preview-card {
+  width: 100%;
+  max-width: 320px;
+  background: rgba(8, 14, 32, 0.9);
+  border: 1px solid rgba(0, 240, 255, 0.3);
+  border-radius: 8px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: center;
+}
+
+.preview-title {
+  font-family: var(--font-pixel);
+  font-size: 0.68rem;
+  color: var(--color-accent);
+  letter-spacing: 1px;
+}
+
+.preview-boss {
+  font-size: 0.72rem;
+  color: #8fa3c7;
+  letter-spacing: 0.5px;
+}
+
+/* Botão de Áudio Flutuante */
+.audio-toggle-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 35;
+  background: rgba(13, 24, 52, 0.75);
+  border: 1px solid rgba(0, 240, 255, 0.4);
+  border-radius: 6px;
+  color: #00f0ff;
+  font-size: 0.9rem;
+  padding: 6px 8px;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+}
+
+.audio-toggle-btn:hover {
+  background: rgba(0, 240, 255, 0.25);
+  border-color: #00f0ff;
+  transform: scale(1.08);
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.3);
+}
+
+.audio-toggle-btn:active {
+  transform: scale(0.96);
+}
+
+

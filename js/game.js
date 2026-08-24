@@ -1,0 +1,748 @@
+import { WORLD_1_STAGES, getStageConfig } from './stages/world1.js';
+import { getRandomEliteConfig } from './stages/bossRegistry.js';
+import { AssetLoader } from './assetLoader.js';
+import { InputManager } from './input.js';
+import { Player } from './player.js';
+import { Enemy } from './enemy.js';
+import { Boss } from './boss.js';
+import { PowerUp } from './powerup.js';
+import { Background } from './background.js';
+import { ParticleSystem } from './particle.js';
+import { UIManager } from './ui.js';
+import { AudioManager } from './audio.js';
+
+/**
+ * Orquestrador Principal do Jogo (Game) — Versão 1.1 (Elite Enemies & Web Audio API)
+ * 
+ * Funcionalidades:
+ * - Ciclo de vida completo das 10 Fases do Mundo 1
+ * - Sistema de ELITE ENEMIES (mini-bosses antigos retornam a partir da Fase 4 com HP reduzido e Power-Up 100% garantido)
+ * - Sistema centralizado de áudio com Web Audio API (SFX procedural e BGM contínua)
+ * - Cadência do jogador em 0.1s (~10 disparos/s)
+ * - Seleção de Fases e persistência de desbloqueio em localStorage
+ * - Encontros com 9 Mini-Bosses e o Boss Final TERRA BREAKER em 3 Fases
+ */
+
+export class Game {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.ctx.imageSmoothingEnabled = false;
+
+    this.width = canvas.width;
+    this.height = canvas.height;
+
+    // Módulos
+    this.assetLoader = new AssetLoader();
+    this.audio = new AudioManager();
+    this.input = new InputManager(canvas);
+    this.ui = new UIManager(canvas);
+    this.background = new Background(this.width, this.height);
+    this.particleSystem = new ParticleSystem();
+    this.player = new Player(this.width, this.height);
+
+    // Listas de Entidades
+    this.bullets = [];
+    this.enemies = [];
+    this.powerups = [];
+    this.boss = null;
+    this.activeElite = null;
+
+    // Estado Geral do Jogo
+    this.state = 'MENU'; // 'MENU', 'STAGE_SELECT', 'PLAYING', 'GAMEOVER', 'STAGE_CLEAR', 'VICTORY'
+    this.score = 0;
+    this.highScore = parseInt(localStorage.getItem('earth_vanguard_highscore') || '0', 10);
+    this.unlockedStage = parseInt(localStorage.getItem('earth_vanguard_unlocked_stage') || '1', 10);
+    this.currentStageNumber = 1;
+    this.currentStageConfig = getStageConfig(1);
+
+    // Sistema de Contador de Power-Up (10 abates comuns = 1 Power-Up Carrier)
+    this.powerupKills = 0;
+    this.powerupTargetKills = 10;
+    this.powerupCarrierSpawned = false;
+
+    // Sistema de Ondas / Spawner
+    this.wave = 1;
+    this.maxWaves = 3;
+    this.waveTimer = 0;
+    this.spawnTimer = 0;
+    this.enemiesSpawnedInWave = 0;
+    this.enemiesTargetPerWave = 14;
+
+    // Sistema de Elite Enemies
+    this.elitesToSpawn = 0;
+    this.elitesSpawned = 0;
+    this.elitePauseTimer = 0;
+    this.isEliteSpawning = false;
+
+    // Sistema de Boss e Warning
+    this.bossSpawned = false;
+    this.bossWarningData = {
+      active: false,
+      bossName: '',
+      isFinalBoss: false,
+      timer: 0
+    };
+
+    // Screen Shake
+    this.shakeTimer = 0;
+    this.shakeIntensity = 0;
+
+    this.initUIEvents();
+  }
+
+  initUIEvents() {
+    // Alternância de Som (Mudo/Ativo)
+    const btnAudio = document.getElementById('btn-audio-toggle');
+    const audioIcon = document.getElementById('audio-icon');
+    if (btnAudio) {
+      if (this.audio.isMuted && audioIcon) {
+        audioIcon.textContent = '🔇';
+      }
+      btnAudio.addEventListener('click', () => {
+        const muted = this.audio.toggleMute();
+        if (audioIcon) {
+          audioIcon.textContent = muted ? '🔇' : '🔊';
+        }
+      });
+    }
+
+    // Menu Principal
+    document.getElementById('btn-play').addEventListener('click', () => {
+      this.startStage(this.unlockedStage);
+    });
+
+    document.getElementById('btn-stage-select').addEventListener('click', () => {
+      this.openStageSelect();
+    });
+
+    document.getElementById('btn-how-to-play').addEventListener('click', () => {
+      this.ui.showScreen('instructions');
+    });
+
+    document.getElementById('btn-back-menu').addEventListener('click', () => {
+      this.state = 'MENU';
+      this.audio.playMusic('menu');
+      this.ui.showScreen('menu');
+    });
+
+    // Seleção de Fases
+    document.getElementById('btn-stageselect-back').addEventListener('click', () => {
+      this.state = 'MENU';
+      this.audio.playMusic('menu');
+      this.ui.showScreen('menu');
+    });
+
+    // Game Over
+    document.getElementById('btn-restart').addEventListener('click', () => {
+      this.startStage(this.currentStageNumber);
+    });
+
+    document.getElementById('btn-gameover-stageselect').addEventListener('click', () => {
+      this.openStageSelect();
+    });
+
+    document.getElementById('btn-gameover-menu').addEventListener('click', () => {
+      this.state = 'MENU';
+      this.audio.playMusic('menu');
+      this.ui.showScreen('menu');
+    });
+
+    // Fase Concluída (Fases 1 a 9)
+    const btnNextStage = document.getElementById('btn-next-stage');
+    if (btnNextStage) {
+      btnNextStage.addEventListener('click', () => {
+        const nextStage = Math.min(10, this.currentStageNumber + 1);
+        this.startStage(nextStage);
+      });
+    }
+
+    const btnStageClearSelect = document.getElementById('btn-stageclear-select');
+    if (btnStageClearSelect) {
+      btnStageClearSelect.addEventListener('click', () => {
+        this.openStageSelect();
+      });
+    }
+
+    const btnStageClearMenu = document.getElementById('btn-stageclear-menu');
+    if (btnStageClearMenu) {
+      btnStageClearMenu.addEventListener('click', () => {
+        this.state = 'MENU';
+        this.audio.playMusic('menu');
+        this.ui.showScreen('menu');
+      });
+    }
+
+    // Vitória do Mundo 1 (Fase 10 - Terra Breaker)
+    const btnNextWorld = document.getElementById('btn-next-world');
+    if (btnNextWorld) {
+      btnNextWorld.addEventListener('click', () => {
+        alert('MUNDO 2 EM DESENVOLVIMENTO!\nParabéns por libertar a Terra e derrotar o Terra Breaker!');
+      });
+    }
+
+    const btnVictoryStageSelect = document.getElementById('btn-victory-stageselect');
+    if (btnVictoryStageSelect) {
+      btnVictoryStageSelect.addEventListener('click', () => {
+        this.openStageSelect();
+      });
+    }
+
+    document.getElementById('btn-victory-restart').addEventListener('click', () => {
+      this.startStage(1);
+    });
+
+    document.getElementById('btn-victory-menu').addEventListener('click', () => {
+      this.state = 'MENU';
+      this.audio.playMusic('menu');
+      this.ui.showScreen('menu');
+    });
+  }
+
+  openStageSelect() {
+    this.state = 'STAGE_SELECT';
+    this.audio.playMusic('menu');
+    this.ui.showScreen('stage_select');
+    this.ui.populateStageSelect(
+      WORLD_1_STAGES,
+      this.unlockedStage,
+      this.currentStageNumber,
+      (selectedStageNum) => {
+        this.startStage(selectedStageNum);
+      }
+    );
+  }
+
+  startStage(stageNumber) {
+    this.currentStageNumber = stageNumber;
+    this.currentStageConfig = getStageConfig(stageNumber);
+
+    // Inicia música da fase
+    this.audio.playMusic('gameplay');
+
+    // Ajusta o bioma no Parallax
+    this.background.setBiome(this.currentStageConfig.biome);
+
+    this.state = 'PLAYING';
+    this.wave = 1;
+    this.maxWaves = this.currentStageConfig.wavesCount || 3;
+    this.enemiesTargetPerWave = this.currentStageConfig.enemiesPerWave || 14;
+    this.enemiesSpawnedInWave = 0;
+    this.waveTimer = 0;
+    this.spawnTimer = 0;
+
+    // Configura quantidade de Elite Enemies na fase
+    // Fases 1 a 3: 0 elites
+    // Fase 4: 1 elite
+    // Fases 5 a 7: 1 ou 2 elites
+    // Fases 8 e 9: 2 elites
+    // Fase 10: 1 elite pré-boss
+    if (stageNumber >= 4) {
+      if (stageNumber === 4) this.elitesToSpawn = 1;
+      else if (stageNumber <= 7) this.elitesToSpawn = Math.random() < 0.5 ? 1 : 2;
+      else if (stageNumber <= 9) this.elitesToSpawn = 2;
+      else this.elitesToSpawn = 1;
+    } else {
+      this.elitesToSpawn = 0;
+    }
+    this.elitesSpawned = 0;
+    this.activeElite = null;
+    this.elitePauseTimer = 0;
+    this.isEliteSpawning = false;
+
+    this.bossSpawned = false;
+    this.boss = null;
+    this.bossWarningData = {
+      active: false,
+      bossName: this.currentStageConfig.bossConfig ? this.currentStageConfig.bossConfig.name : '',
+      isFinalBoss: this.currentStageConfig.bossConfig ? !!this.currentStageConfig.bossConfig.isFinalBoss : false,
+      timer: 0
+    };
+
+    // Reseta listas de combate mantendo o Power atual
+    this.bullets.length = 0;
+    this.enemies.length = 0;
+    this.powerups.length = 0;
+    this.particleSystem.clear();
+
+    // Mantém o jogador pronto
+    this.player.reset();
+    this.input.reset(this.width / 2, this.height - 90);
+
+    // Mostra tela e texto flutuante de abertura da fase
+    this.ui.showScreen('playing');
+    this.particleSystem.spawnFloatingText(
+      this.width / 2,
+      this.height / 2 - 20,
+      `STAGE ${String(stageNumber).padStart(2, '0')}: ${this.currentStageConfig.name}`,
+      '#00f0ff',
+      '11px'
+    );
+    this.particleSystem.spawnFloatingText(
+      this.width / 2,
+      this.height / 2 + 10,
+      this.currentStageConfig.subtitle || 'INVASION PROTOCOL',
+      '#8fa3c7',
+      '8px'
+    );
+  }
+
+  update(dt) {
+    this.background.update(dt);
+    this.particleSystem.update(dt);
+
+    if (this.shakeTimer > 0) {
+      this.shakeTimer -= dt;
+    }
+
+    if (this.state !== 'PLAYING') {
+      return;
+    }
+
+    // Atualização do Timer de Alerta de Boss
+    if (this.bossWarningData.active) {
+      this.bossWarningData.timer -= dt;
+      if (this.bossWarningData.timer <= 0) {
+        this.bossWarningData.active = false;
+        this.boss = new Boss(this.width, this.currentStageConfig.bossConfig);
+        const musicTrack = this.currentStageConfig.bossConfig.isFinalBoss ? 'terra_breaker' : 'boss';
+        this.audio.playMusic(musicTrack);
+      }
+    }
+
+    // 1. Atualização do Jogador
+    this.player.update(dt, this.input, this.bullets, this.particleSystem, this.enemies, this.boss || this.activeElite, this.audio);
+
+    // 2. Atualização dos Projéteis
+    for (let i = this.bullets.length - 1; i >= 0; i--) {
+      const b = this.bullets[i];
+      b.update(dt, this.enemies, this.boss || this.activeElite);
+      if (!b.active) {
+        this.bullets.splice(i, 1);
+      }
+    }
+
+    // 3. Atualização dos Inimigos Comuns
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const enemy = this.enemies[i];
+      enemy.update(dt, this.player, this.bullets, this.particleSystem);
+      if (!enemy.active) {
+        if (enemy.isPowerupCarrier && enemy.hp > 0) {
+          this.powerupCarrierSpawned = false;
+        }
+        this.enemies.splice(i, 1);
+      }
+    }
+
+    // 4. Atualização do Elite Enemy (se presente)
+    if (this.activeElite) {
+      this.activeElite.update(dt, this.player, this.bullets, this.particleSystem);
+      if (this.activeElite.state === 'dead' && !this.activeElite.active) {
+        this.handleEliteDefeated();
+      }
+    }
+
+    // 5. Atualização do Boss (se presente)
+    if (this.boss) {
+      this.boss.update(dt, this.player, this.bullets, this.particleSystem);
+      if (this.boss.state === 'dead' && !this.boss.active) {
+        this.handleBossDefeated();
+      }
+    }
+
+    // 6. Atualização dos Power-Ups
+    for (let i = this.powerups.length - 1; i >= 0; i--) {
+      const p = this.powerups[i];
+      p.update(dt);
+      if (!p.active) {
+        this.powerups.splice(i, 1);
+      }
+    }
+
+    // 7. Gerenciamento de Spawn de Ondas e Elite Enemies
+    this.updateWaveSpawner(dt);
+
+    // 8. Resolução de Colisões
+    this.checkCollisions();
+
+    // 9. Verificação de Derrota
+    if (this.player.lives <= 0) {
+      this.triggerGameOver();
+    }
+  }
+
+  updateWaveSpawner(dt) {
+    if (this.bossSpawned) return;
+
+    // Se estiver em combate com Elite Enemy, pausa o spawn de inimigos comuns
+    if (this.activeElite) return;
+
+    // Pausa dramática suave para entrada do Elite Enemy (sem anúncio de Boss)
+    if (this.isEliteSpawning) {
+      this.elitePauseTimer += dt;
+      if (this.elitePauseTimer >= 1.0) {
+        this.isEliteSpawning = false;
+        this.elitePauseTimer = 0;
+        const eliteCfg = getRandomEliteConfig(1, this.currentStageNumber);
+        if (eliteCfg) {
+          this.activeElite = new Boss(this.width, eliteCfg);
+          this.elitesSpawned++;
+          this.particleSystem.spawnFloatingText(this.width / 2, 70, `${eliteCfg.name} INCOMING`, '#ffb703', '9px');
+        }
+      }
+      return;
+    }
+
+    this.spawnTimer += dt;
+    const baseInterval = this.currentStageConfig.spawnInterval || 1.1;
+    const interval = Math.max(0.6, baseInterval - this.wave * 0.15);
+
+    if (this.spawnTimer >= interval && this.enemiesSpawnedInWave < this.enemiesTargetPerWave) {
+      this.spawnTimer = 0;
+      this.enemiesSpawnedInWave++;
+      this.spawnEnemyForCurrentWave();
+    }
+
+    // Verificação de conclusão de onda
+    if (this.enemiesSpawnedInWave >= this.enemiesTargetPerWave && this.enemies.length === 0) {
+      // Verifica se deve acionar um encontro com Elite Enemy entre ondas
+      if (this.elitesSpawned < this.elitesToSpawn && !this.activeElite && !this.isEliteSpawning) {
+        this.isEliteSpawning = true;
+        this.elitePauseTimer = 0;
+        return;
+      }
+
+      this.waveTimer += dt;
+      if (this.waveTimer >= 1.4) {
+        this.waveTimer = 0;
+        this.wave++;
+        this.enemiesSpawnedInWave = 0;
+
+        if (this.wave <= this.maxWaves) {
+          this.particleSystem.spawnFloatingText(this.width / 2, this.height / 2, `WAVE ${this.wave}`, '#00f0ff', '12px');
+        } else {
+          // Inicia o encontro com o Mini-Boss ou Boss Final
+          this.triggerBossWarning();
+        }
+      }
+    }
+  }
+
+  triggerBossWarning() {
+    this.bossSpawned = true;
+    const bossCfg = this.currentStageConfig.bossConfig;
+    const isFinal = bossCfg && bossCfg.isFinalBoss;
+
+    this.bossWarningData = {
+      active: true,
+      bossName: bossCfg ? bossCfg.name : 'MINI-BOSS',
+      isFinalBoss: isFinal,
+      timer: isFinal ? 2.5 : 1.8
+    };
+
+    this.audio.playBossWarning();
+    this.triggerScreenShake(isFinal ? 2.0 : 1.4, isFinal ? 6 : 4);
+    this.particleSystem.spawnFloatingText(this.width / 2, this.height / 2 - 20, 'WARNING!', '#ff3838', '14px');
+    this.particleSystem.spawnFloatingText(this.width / 2, this.height / 2 + 10, `${this.bossWarningData.bossName} APPROACHING`, '#ffea00', '10px');
+  }
+
+  spawnEnemyForCurrentWave() {
+    const margin = 35;
+    const spawnX = margin + Math.random() * (this.width - margin * 2);
+    let type = 'basic';
+
+    const pool = this.currentStageConfig.enemyPool;
+    if (pool && pool.length > 0) {
+      const rand = Math.random();
+      let cumulative = 0;
+      for (const item of pool) {
+        cumulative += item.weight;
+        if (rand <= cumulative) {
+          type = item.type;
+          break;
+        }
+      }
+    } else {
+      type = 'basic';
+    }
+
+    let hp = 2;
+    let scoreVal = 100;
+
+    if (type === 'fast') { hp = 1; scoreVal = 150; }
+    else if (type === 'shooter') { hp = 4; scoreVal = 300; }
+    else if (type === 'heavy') { hp = 6; scoreVal = 400; }
+    else if (type === 'kamikaze') { hp = 1; scoreVal = 250; }
+
+    this.enemies.push(new Enemy({
+      x: spawnX,
+      y: -30,
+      type,
+      hp,
+      scoreValue: scoreVal
+    }));
+  }
+
+  spawnPowerupCarrier() {
+    this.powerupCarrierSpawned = true;
+    const spawnX = this.width / 2 + (Math.random() - 0.5) * 120;
+    
+    this.particleSystem.spawnFloatingText(this.width / 2, 80, 'CARRIER INCOMING!', '#ffb703', '10px');
+    this.particleSystem.spawnPulseRing(this.width / 2, 80, 200, '#ffb703');
+
+    this.enemies.push(new Enemy({
+      x: spawnX,
+      y: -40,
+      type: 'powerup_carrier',
+      hp: 5,
+      scoreValue: 500
+    }));
+  }
+
+  checkCollisions() {
+    const playerBounds = this.player.getBounds();
+
+    // 1. Projéteis do Jogador vs Inimigos Comuns
+    for (const bullet of this.bullets) {
+      if (!bullet.isPlayer || !bullet.active) continue;
+      const bBounds = bullet.getBounds();
+
+      for (const enemy of this.enemies) {
+        if (!enemy.active) continue;
+        if (this.checkAABB(bBounds, enemy.getBounds())) {
+          bullet.active = false;
+          const destroyed = enemy.takeDamage(bullet.damage, this.particleSystem);
+          
+          if (destroyed) {
+            this.addScore(enemy.scoreValue, enemy.x, enemy.y);
+            this.audio.playEnemyExplosion(enemy.type === 'heavy' ? 'heavy' : 'basic');
+
+            // Gerenciamento de Power-Up
+            if (enemy.isPowerupCarrier) {
+              // Nave especial de Power-Up destruída -> dropa com 100% de certeza
+              this.powerups.push(new PowerUp(enemy.x, enemy.y));
+              this.powerupKills = 0;
+              this.powerupCarrierSpawned = false;
+            } else {
+              // Inimigo comum destruído -> incrementa o contador para o próximo Power-Up
+              if (this.powerupKills < this.powerupTargetKills) {
+                this.powerupKills++;
+                if (this.powerupKills >= this.powerupTargetKills && !this.powerupCarrierSpawned) {
+                  this.spawnPowerupCarrier();
+                }
+              }
+            }
+          }
+          break;
+        }
+      }
+
+      // Projéteis do Jogador vs Elite Enemy
+      if (this.activeElite && this.activeElite.active && bullet.active && this.activeElite.state === 'fighting') {
+        if (this.checkAABB(bBounds, this.activeElite.getBounds())) {
+          bullet.active = false;
+          const destroyed = this.activeElite.takeDamage(bullet.damage, this.particleSystem);
+          this.addScore(40, bullet.x, bullet.y, false);
+          if (destroyed) {
+            this.addScore(this.activeElite.scoreValue || 2000, this.activeElite.x, this.activeElite.y, true);
+            this.triggerScreenShake(1.6, 6);
+            this.audio.playEnemyExplosion('elite');
+          }
+        }
+      }
+
+      // Projéteis do Jogador vs Boss
+      if (this.boss && this.boss.active && bullet.active && this.boss.state === 'fighting') {
+        if (this.checkAABB(bBounds, this.boss.getBounds())) {
+          bullet.active = false;
+          const destroyed = this.boss.takeDamage(bullet.damage, this.particleSystem);
+          this.addScore(50, bullet.x, bullet.y, false);
+          if (destroyed) {
+            this.addScore(this.boss.scoreValue || 5000, this.boss.x, this.boss.y, true);
+            this.triggerScreenShake(2.5, 8);
+            this.audio.playEnemyExplosion('boss');
+          }
+        }
+      }
+    }
+
+    // 2. Projéteis Inimigos vs Jogador
+    for (const bullet of this.bullets) {
+      if (bullet.isPlayer || !bullet.active) continue;
+      if (this.checkAABB(bullet.getBounds(), playerBounds)) {
+        bullet.active = false;
+        const tookHit = this.player.takeDamage(this.particleSystem, this.audio);
+        if (tookHit) {
+          this.triggerScreenShake(0.4, 5);
+        }
+      }
+    }
+
+    // 3. Inimigos vs Jogador (Colisão de Corpos)
+    for (const enemy of this.enemies) {
+      if (!enemy.active) continue;
+      if (this.checkAABB(enemy.getBounds(), playerBounds)) {
+        enemy.takeDamage(999, this.particleSystem);
+        const tookHit = this.player.takeDamage(this.particleSystem, this.audio);
+        if (tookHit) {
+          this.triggerScreenShake(0.5, 6);
+        }
+      }
+    }
+
+    // 4. Jogador vs Power-Ups
+    for (const powerup of this.powerups) {
+      if (!powerup.active) continue;
+      if (this.checkAABB(powerup.getBounds(), playerBounds)) {
+        powerup.active = false;
+        this.player.addPower(this.particleSystem, this.audio);
+        this.addScore(250, powerup.x, powerup.y, false);
+      }
+    }
+  }
+
+  handleEliteDefeated() {
+    // DROP 100% GARANTIDO DE POWER-UP AO DESTRUIR ELITE ENEMY
+    if (this.activeElite) {
+      this.powerups.push(new PowerUp(this.activeElite.x, this.activeElite.y));
+      this.particleSystem.spawnFloatingText(this.activeElite.x, this.activeElite.y - 20, 'ELITE DEFEATED! +POWER-UP', '#ffb703', '10px');
+      this.activeElite = null;
+    }
+  }
+
+  checkAABB(rect1, rect2) {
+    return (
+      rect1.x < rect2.x + rect2.width &&
+      rect1.x + rect1.width > rect2.x &&
+      rect1.y < rect2.y + rect2.height &&
+      rect1.y + rect1.height > rect2.y
+    );
+  }
+
+  addScore(points, x, y, showFloating = true) {
+    this.score += points;
+    if (this.score > this.highScore) {
+      this.highScore = this.score;
+      localStorage.setItem('earth_vanguard_highscore', String(this.highScore));
+    }
+    if (showFloating) {
+      this.particleSystem.spawnFloatingText(x, y, `+${points}`, '#ffea00', '8px');
+    }
+  }
+
+  triggerScreenShake(duration = 0.3, intensity = 4) {
+    this.shakeTimer = duration;
+    this.shakeIntensity = intensity;
+  }
+
+  handleBossDefeated() {
+    this.bullets.length = 0;
+    this.enemies.length = 0;
+    this.activeElite = null;
+
+    if (this.currentStageNumber < 10) {
+      const nextStage = this.currentStageNumber + 1;
+      if (nextStage > this.unlockedStage) {
+        this.unlockedStage = nextStage;
+        localStorage.setItem('earth_vanguard_unlocked_stage', String(this.unlockedStage));
+      }
+      this.triggerStageClear();
+    } else {
+      this.triggerVictory();
+    }
+  }
+
+  triggerStageClear() {
+    this.state = 'STAGE_CLEAR';
+    this.audio.playVictory();
+    this.ui.updateStageClearStats(this.currentStageConfig, this.score, this.highScore);
+    setTimeout(() => {
+      this.ui.showScreen('stage_clear');
+    }, 1600);
+  }
+
+  triggerVictory() {
+    this.state = 'VICTORY';
+    this.audio.playVictory();
+    this.ui.updateVictoryStats(this.score, this.highScore);
+    setTimeout(() => {
+      this.ui.showScreen('victory');
+    }, 2000);
+  }
+
+  triggerGameOver() {
+    this.state = 'GAMEOVER';
+    this.audio.playGameOver();
+    this.triggerScreenShake(0.8, 8);
+    this.particleSystem.spawnExplosion(this.player.x, this.player.y, '#ff0055', 30, 200);
+    this.ui.updateGameOverStats(this.score, this.highScore, this.currentStageNumber);
+    setTimeout(() => {
+      this.ui.showScreen('gameover');
+    }, 1000);
+  }
+
+  render() {
+    this.ctx.save();
+
+    // Aplica Screen Shake
+    if (this.shakeTimer > 0) {
+      const offsetX = (Math.random() - 0.5) * this.shakeIntensity * 2;
+      const offsetY = (Math.random() - 0.5) * this.shakeIntensity * 2;
+      this.ctx.translate(offsetX, offsetY);
+    }
+
+    // 1. Cenário de Fundo (Parallax) com o Bioma Atual
+    this.background.render(this.ctx, this.assetLoader);
+
+    // 2. Power-Ups
+    for (const p of this.powerups) {
+      p.render(this.ctx, this.assetLoader);
+    }
+
+    // 3. Projéteis
+    for (const b of this.bullets) {
+      b.render(this.ctx, this.assetLoader);
+    }
+
+    // 4. Inimigos
+    for (const e of this.enemies) {
+      e.render(this.ctx, this.assetLoader);
+    }
+
+    // 5. Elite Enemy (se ativo)
+    if (this.activeElite && this.activeElite.active) {
+      this.activeElite.render(this.ctx, this.assetLoader);
+    }
+
+    // 6. Mini-Boss ou Boss Final (se ativo)
+    if (this.boss && this.boss.active) {
+      this.boss.render(this.ctx, this.assetLoader);
+    }
+
+    // 7. Jogador (se estiver vivo)
+    if (this.player.lives > 0) {
+      this.player.render(this.ctx, this.assetLoader);
+    }
+
+    // 8. Partículas e Efeitos Visuais
+    this.particleSystem.render(this.ctx);
+
+    // 9. HUD de Informações
+    if (this.state === 'PLAYING') {
+      this.ui.renderHUD(
+        this.ctx,
+        this.player,
+        this.score,
+        this.highScore,
+        this.boss || this.activeElite,
+        this.powerupKills,
+        this.powerupTargetKills,
+        this.powerupCarrierSpawned,
+        this.currentStageNumber,
+        this.bossWarningData
+      );
+    }
+
+    this.ctx.restore();
+  }
+}

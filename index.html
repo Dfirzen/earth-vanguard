@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Earth Vanguard: Star Defense 2D</title>
+  <meta name="description" content="Shoot 'em up vertical 2D arcade no navegador com pixel art moderna, tiro automático e batalhas espaciais épicas." />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="game-wrapper">
+    <div id="arcade-cabinet">
+      <!-- Elemento Canvas Principal (360x640) -->
+      <canvas id="game-canvas" width="360" height="640"></canvas>
+
+      <!-- Efeitos de scanline e vinheta CRT -->
+      <div class="scanlines-overlay"></div>
+      <div class="crt-vignette"></div>
+
+      <!-- Botão de Áudio Flutuante -->
+      <button id="btn-audio-toggle" class="audio-toggle-btn" title="Alternar Som (Mudo/Ativo)">
+        <span id="audio-icon">🔊</span>
+      </button>
+
+      <!-- Menu Principal -->
+      <div id="screen-menu" class="ui-overlay">
+        <h1 class="menu-title">EARTH<br/>VANGUARD</h1>
+        <p class="menu-subtitle">Alien Invasion Protocol</p>
+        <div class="menu-actions">
+          <button id="btn-play" class="arcade-btn">
+            <span>▶</span> JOGAR
+          </button>
+          <button id="btn-stage-select" class="arcade-btn secondary">
+            SELEÇÃO DE FASE
+          </button>
+          <button id="btn-how-to-play" class="arcade-btn secondary">
+            COMO JOGAR
+          </button>
+        </div>
+      </div>
+
+      <!-- Tela de Seleção de Fases (Mundo 1: Terra) -->
+      <div id="screen-stage-select" class="ui-overlay hidden">
+        <h2 class="menu-title" style="font-size: 1.1rem; margin-bottom: 4px;">MUNDO 1: TERRA</h2>
+        <p class="menu-subtitle" style="margin-bottom: 16px;">SELECIONE A MISSÃO</p>
+        
+        <div id="stage-select-grid" class="stage-grid">
+          <!-- 10 botões de fase gerados dinamicamente ou pré-renderizados -->
+        </div>
+
+        <div id="stage-info-preview" class="stage-preview-card">
+          <span id="preview-stage-title" class="preview-title">FASE 01: FLORESTA</span>
+          <span id="preview-stage-boss" class="preview-boss">CHEFE: IRON WOLF</span>
+        </div>
+
+        <div class="menu-actions" style="margin-top: 14px; width: 90%;">
+          <button id="btn-stageselect-back" class="arcade-btn secondary" style="width: 100%;">
+            VOLTAR AO MENU
+          </button>
+        </div>
+      </div>
+
+      <!-- Modal de Instruções (Como Jogar) -->
+      <div id="screen-instructions" class="ui-overlay hidden">
+        <div class="modal-card">
+          <h2 class="modal-title">INSTRUÇÕES DE COMBATE</h2>
+          <div class="instructions-list">
+            <div class="instruction-item">
+              <span class="instruction-key">MOUSE</span>
+              <span>Movimenta a nave suavemente pelo campo de batalha.</span>
+            </div>
+            <div class="instruction-item">
+              <span class="instruction-key">TIRO</span>
+              <span>Disparo 100% AUTOMÁTICO e contínuo.</span>
+            </div>
+            <div class="instruction-item">
+              <span class="instruction-key">Q</span>
+              <span>Pulso EMP (Destrói tiros inimigos na tela).</span>
+            </div>
+            <div class="instruction-item">
+              <span class="instruction-key">W</span>
+              <span>Escudo de Energia (Invulnerabilidade temporária).</span>
+            </div>
+            <div class="instruction-item">
+              <span class="instruction-key">E</span>
+              <span>Salva de Mísseis Teleguiados.</span>
+            </div>
+            <div class="instruction-item">
+              <span class="instruction-key">POWER</span>
+              <span>Destrua 10 inimigos para atrair a Nave Especial e coletar o Power-Up!</span>
+            </div>
+          </div>
+          <button id="btn-back-menu" class="arcade-btn" style="width: 100%;">
+            ENTENDIDO
+          </button>
+        </div>
+      </div>
+
+      <!-- Tela de Game Over -->
+      <div id="screen-gameover" class="ui-overlay hidden">
+        <h1 class="menu-title gameover-title">GAME OVER</h1>
+        <p id="gameover-stage-subtitle" class="menu-subtitle">A Terra foi subjugada...</p>
+        <div class="game-stats">
+          <div class="stat-row">
+            <span>SCORE:</span>
+            <span id="gameover-score">000000</span>
+          </div>
+          <div class="stat-row">
+            <span>HIGH SCORE:</span>
+            <span id="gameover-highscore">000000</span>
+          </div>
+        </div>
+        <div class="menu-actions">
+          <button id="btn-restart" class="arcade-btn">
+            TENTAR NOVAMENTE
+          </button>
+          <button id="btn-gameover-stageselect" class="arcade-btn secondary">
+            SELEÇÃO DE FASE
+          </button>
+          <button id="btn-gameover-menu" class="arcade-btn secondary">
+            MENU PRINCIPAL
+          </button>
+        </div>
+      </div>
+
+      <!-- Tela de Fase Concluída (Fases 1 a 9) -->
+      <div id="screen-stage-clear" class="ui-overlay hidden">
+        <h1 class="menu-title stageclear-title">FASE<br/>CONCLUÍDA!</h1>
+        <p id="stageclear-subtitle" class="menu-subtitle">Mini-Boss destruído!</p>
+        <div class="game-stats">
+          <div class="stat-row">
+            <span>SCORE:</span>
+            <span id="stageclear-score">000000</span>
+          </div>
+          <div class="stat-row">
+            <span>HIGH SCORE:</span>
+            <span id="stageclear-highscore">000000</span>
+          </div>
+        </div>
+        <div class="menu-actions">
+          <button id="btn-next-stage" class="arcade-btn">
+            <span>▶</span> PRÓXIMA FASE
+          </button>
+          <button id="btn-stageclear-select" class="arcade-btn secondary">
+            SELEÇÃO DE FASE
+          </button>
+          <button id="btn-stageclear-menu" class="arcade-btn secondary">
+            MENU PRINCIPAL
+          </button>
+        </div>
+      </div>
+
+      <!-- Tela de Vitória do Mundo 1 (Fase 10 - Terra Breaker) -->
+      <div id="screen-victory" class="ui-overlay hidden">
+        <h1 class="menu-title victory-title">WORLD 1<br/>COMPLETE</h1>
+        <p class="menu-subtitle">Terra Breaker destruído! A Terra está a salvo por enquanto!</p>
+        <div class="game-stats">
+          <div class="stat-row">
+            <span>SCORE FINAL:</span>
+            <span id="victory-score">000000</span>
+          </div>
+          <div class="stat-row">
+            <span>RECORD:</span>
+            <span id="victory-highscore">000000</span>
+          </div>
+        </div>
+        <div class="menu-actions">
+          <button id="btn-next-world" class="arcade-btn">
+            PRÓXIMO MUNDO
+          </button>
+          <button id="btn-victory-stageselect" class="arcade-btn secondary">
+            SELEÇÃO DE FASE
+          </button>
+          <button id="btn-victory-restart" class="arcade-btn secondary">
+            JOGAR NOVAMENTE
+          </button>
+          <button id="btn-victory-menu" class="arcade-btn secondary">
+            MENU PRINCIPAL
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
