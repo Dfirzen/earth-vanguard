@@ -83,8 +83,13 @@ Desktop.ini
 $RECYCLE.BIN/
 
 # ==========================================
+# GRAPHIFY & KNOWLEDGE BASE
+# ==========================================
+graphify-out/
+.graphify*
+
+# ==========================================
 # FERRAMENTAS DE IA / AGENTES
 # ==========================================
-.agents/
 .gemini/
 .claude/
