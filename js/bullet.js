@@ -17,10 +17,15 @@ export class Bullet {
     isPlayer = true,
     type = 'standard',
     homing = false,
-    color = '#00f0ff'
+    color = '#00f0ff',
+    spriteKey = null,
+    wave = null,
+    onUpdate = null
   }) {
     this.x = x;
     this.y = y;
+    this.startY = y;
+    this.startX = x;
     this.vx = vx;
     this.vy = vy;
     this.width = width;
@@ -30,12 +35,27 @@ export class Bullet {
     this.type = type;
     this.homing = homing;
     this.color = color;
+    this.spriteKey = spriteKey;
+    this.wave = wave; // { freq, amp, phase } para trajetórias senoidais/espirais
+    this.onUpdate = onUpdate; // hook opcional para mecânicas especiais (ex: detonação)
     this.active = true;
     this.lifetime = 0;
   }
 
-  update(dt, enemies = [], boss = null) {
+  update(dt, enemies = [], boss = null, allBullets = null, particleSystem = null) {
     this.lifetime += dt;
+
+    // Comportamento especial customizado (ex: explosão da Sunflower)
+    if (this.onUpdate) {
+      this.onUpdate(this, dt, allBullets, particleSystem, enemies, boss);
+      if (!this.active) return;
+    }
+
+    // Trajetória ondulatória/senoidal (ex: Cherry Blossom / Night Orchid)
+    if (this.wave) {
+      const { freq = 12, amp = 40, phase = 0 } = this.wave;
+      this.vx = Math.sin(this.lifetime * freq + phase) * amp;
+    }
 
     // Comportamento para mísseis teleguiados (Habilidade E)
     if (this.homing) {
@@ -100,7 +120,7 @@ export class Bullet {
         ctx.fillRect(-this.width / 2, -this.height / 2, this.width, this.height);
       }
     } else if (this.isPlayer) {
-      const sprite = assetLoader.get('bullet_player');
+      const sprite = this.spriteKey ? assetLoader.get(this.spriteKey) : assetLoader.get('bullet_player');
       if (sprite) {
         ctx.drawImage(sprite, this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
       } else {
@@ -133,3 +153,4 @@ export class Bullet {
     };
   }
 }
+

@@ -39,6 +39,50 @@
         </div>
       </div>
 
+      <!-- Tela de Seleção de Naves -->
+      <div id="screen-ship-select" class="ui-overlay hidden">
+        <h2 class="menu-title" style="font-size: 1.05rem; margin-bottom: 4px;">SELEÇÃO DE NAVES</h2>
+        <p class="menu-subtitle" style="margin-bottom: 10px;">ESCOLHA SUA NAVE</p>
+
+        <!-- Grade de Seleção de Slots de Nave -->
+        <div id="ship-slot-grid" class="ship-slot-grid">
+          <!-- Slots gerados dinamicamente via ShipSelectionUI -->
+        </div>
+
+        <!-- Card de Apresentação da Nave Ativa -->
+        <div id="ship-preview-card" class="ship-preview-card">
+          <div class="ship-preview-header">
+            <div class="ship-title-group">
+              <span id="ship-detail-name" class="ship-name">VANGUARD</span>
+              <span id="ship-detail-title" class="ship-title-sub">Vanguarda Estelar</span>
+            </div>
+            <span id="ship-detail-badge" class="ship-badge badge-selected">● SELECIONADA</span>
+          </div>
+
+          <div class="ship-canvas-wrapper">
+            <canvas id="ship-preview-canvas" width="120" height="84"></canvas>
+          </div>
+
+          <!-- Barras de Estatísticas HUD -->
+          <div id="ship-stats-container" class="ship-stats-container">
+            <!-- Estatísticas renderizadas via ShipSelectionUI -->
+          </div>
+
+          <p id="ship-detail-desc" class="ship-desc">
+            Caça de interceptação balanceado equipado com canhões de plasma ciano.
+          </p>
+        </div>
+
+        <div class="menu-actions" style="margin-top: 10px; width: 92%;">
+          <button id="btn-shipselect-confirm" class="arcade-btn" style="width: 100%;">
+            <span>▶</span> CONFIRMAR <span class="key-hint">[ENTER]</span>
+          </button>
+          <button id="btn-shipselect-back" class="arcade-btn secondary" style="width: 100%;">
+            VOLTAR <span class="key-hint">[ESC]</span>
+          </button>
+        </div>
+      </div>
+
       <!-- Tela de Seleção de Fases (Mundo 1: Terra) -->
       <div id="screen-stage-select" class="ui-overlay hidden">
         <h2 class="menu-title" style="font-size: 1.1rem; margin-bottom: 4px;">MUNDO 1: TERRA</h2>
@@ -55,7 +99,7 @@
 
         <div class="menu-actions" style="margin-top: 14px; width: 90%;">
           <button id="btn-stageselect-back" class="arcade-btn secondary" style="width: 100%;">
-            VOLTAR AO MENU
+            VOLTAR <span class="key-hint">[ESC]</span>
           </button>
         </div>
       </div>

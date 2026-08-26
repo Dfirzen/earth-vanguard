@@ -1,22 +1,29 @@
 import { Bullet } from './bullet.js';
+import { getDefaultShip } from './ships/shipRegistry.js';
+import { getShipWeaponHandler } from './ships/weaponRegistry.js';
 
 /**
  * Entidade do Jogador (Player)
  * 
  * Controla:
- * - Movimento suave (interpolação lerp com o mouse)
- * - Disparo AUTOMÁTICO e contínuo (sem necessidade de cliques)
- * - Progressão de POWER (1 a 4 e OVERDRIVE)
- * - Sistema de 3 Vidas com invulnerabilidade temporária (iframes)
+ * - Configuração modular da nave selecionada (ShipConfig)
+ * - Movimento suave data-driven (lerp speed por nave)
+ * - Disparo AUTOMÁTICO contínuo e cadência escalada por nave
+ * - Delegação modular de padrões de disparo ao WeaponRegistry (P1-P5)
+ * - Sistema de Vidas com invulnerabilidade temporária (iframes)
  * - Especiais com cooldown: Q (EMP), W (Escudo), E (Mísseis Teleguiados)
  */
 
 export class Player {
-  constructor(canvasWidth, canvasHeight) {
+  constructor(canvasWidth, canvasHeight, initialShip = null) {
     this.canvasWidth = canvasWidth;
     this.canvasHeight = canvasHeight;
     this.width = 32;
     this.height = 36;
+
+    // Configuração da Nave
+    this.shipConfig = initialShip || getDefaultShip();
+    this.lerpSpeed = this.shipConfig.speed || 18;
 
     // Posição inicial
     this.x = canvasWidth / 2;
@@ -36,7 +43,6 @@ export class Player {
 
     // Disparo Automático Contínuo
     this.shootTimer = 0;
-    this.baseShootInterval = 0.16; // Disparos velozes e fluidos
 
     // Habilidades Especiais (Q, W, E)
     this.skills = {
@@ -63,16 +69,32 @@ export class Player {
     };
 
     this.thrusterTimer = 0;
+
+    // Flags exclusivas do Dev Mode (Desativadas por padrão no gameplay normal)
+    this.isInvincibleDev = false;
+    this.infiniteOverdriveDev = false;
+  }
+
+  /**
+   * Aplica a configuração da nave selecionada à entidade do jogador
+   */
+  setShip(shipConfig) {
+    this.shipConfig = shipConfig || getDefaultShip();
+    this.lerpSpeed = this.shipConfig.speed || 18;
   }
 
   update(dt, input, bullets, particleSystem, enemies, boss, audioManager = null) {
-    // 1. Interpolação suave de movimento seguindo o mouse (Lerp)
+    // Override de Dev Mode: Overdrive Infinito
+    if (this.infiniteOverdriveDev) {
+      this.power = 5;
+    }
+
+    // 1. Interpolação suave de movimento seguindo o mouse (Lerp Data-Driven)
     this.targetX = input.targetX;
     this.targetY = input.targetY;
 
-    const lerpSpeed = 18;
-    this.x += (this.targetX - this.x) * Math.min(1, lerpSpeed * dt);
-    this.y += (this.targetY - this.y) * Math.min(1, lerpSpeed * dt);
+    this.x += (this.targetX - this.x) * Math.min(1, this.lerpSpeed * dt);
+    this.y += (this.targetY - this.y) * Math.min(1, this.lerpSpeed * dt);
 
     // Garante limites dentro da tela
     const halfW = this.width / 2;
@@ -80,11 +102,11 @@ export class Player {
     this.x = Math.max(halfW, Math.min(this.canvasWidth - halfW, this.x));
     this.y = Math.max(halfH, Math.min(this.canvasHeight - halfH, this.y));
 
-    // 2. Efeito visual de propulsor contínuo
+    // 2. Efeito visual de propulsor contínuo com cor da nave
     this.thrusterTimer += dt;
     if (this.thrusterTimer >= 0.04) {
       this.thrusterTimer = 0;
-      const thrusterColor = this.isOverdrive() ? '#ff0077' : '#00f0ff';
+      const thrusterColor = this.isOverdrive() ? '#ff0077' : (this.shipConfig?.thrusterColor || '#00f0ff');
       particleSystem.spawnThruster(this.x - 4, this.y + 16, thrusterColor);
       particleSystem.spawnThruster(this.x + 4, this.y + 16, thrusterColor);
     }
@@ -97,7 +119,7 @@ export class Player {
     // 4. Atualização de Cooldowns e Efeitos de Habilidades
     this.updateSkills(dt, input, bullets, particleSystem, enemies, boss, audioManager);
 
-    // 5. DISPARO AUTOMÁTICO CONTÍNUO COM CADÊNCIA ELEVADA (~10 disparos/s)
+    // 5. DISPARO AUTOMÁTICO CONTÍNUO COM CADÊNCIA ESCALONADA DA NAVE
     this.shootTimer += dt;
     const currentInterval = this.getShootInterval();
     
@@ -111,18 +133,19 @@ export class Player {
   }
 
   getShootInterval() {
+    const base = this.shipConfig?.baseShootInterval || 0.16;
     switch (this.power) {
       case 1:
-        return 0.10; // Power 1: ~10 disparos por segundo (0.10s)
+        return base * 0.625; // Power 1: 0.10s para base 0.16
       case 2:
-        return 0.09; // Power 2: ~11 disparos por segundo (0.09s)
+        return base * 0.5625; // Power 2: 0.09s para base 0.16
       case 3:
-        return 0.08; // Power 3: ~12.5 disparos por segundo (0.08s)
+        return base * 0.500; // Power 3: 0.08s para base 0.16
       case 4:
-        return 0.07; // Power 4: ~14 disparos por segundo (0.07s)
+        return base * 0.4375; // Power 4: 0.07s para base 0.16
       case 5:
       default:
-        return 0.06; // OVERDRIVE: ~16.6 disparos por segundo (0.06s)
+        return base * 0.375; // OVERDRIVE: 0.06s para base 0.16
     }
   }
 
@@ -133,68 +156,26 @@ export class Player {
   getBulletSpeedMultiplier() {
     switch (this.power) {
       case 1:
-        return 1.0;          // 100% (Base: 740 px/s)
+        return 1.00;         // 100% (Base: ~480 px/s)
       case 2:
-        return 1.25;         // 125% (925 px/s)
+        return 1.08;         // 108% (~518 px/s)
       case 3:
-        return 1.5625;       // 156.25% (~1156 px/s)
+        return 1.16;         // 116% (~556 px/s)
       case 4:
-        return 1.953125;     // 195.31% (~1445 px/s)
+        return 1.24;         // 124% (~595 px/s)
       case 5:
       default:
-        return 2.44140625;   // 244.14% (~1807 px/s)
+        return 1.32;         // 132% (~633 px/s no Overdrive)
     }
   }
 
   /**
-   * Padrões de disparo progressivos baseados no nível de POWER
-   * com velocidade escalonada (+25% por nível de POWER)
+   * Disparo de arma delegando a execução ao WeaponRegistry sem condicionais acopladas
    */
   fireAutoWeapon(bullets) {
-    const isOd = this.isOverdrive();
-    const color = isOd ? '#ffea00' : '#00f0ff';
     const mult = this.getBulletSpeedMultiplier();
-    const baseVy = -740 * mult;
-
-    switch (this.power) {
-      case 1:
-        // Power 1: Disparo central firme e pontual (velocidade base 100% = 740)
-        bullets.push(new Bullet({ x: this.x, y: this.y - 14, vx: 0, vy: baseVy, damage: 1, isPlayer: true, color, width: 6, height: 16 }));
-        break;
-
-      case 2:
-        // Power 2: Disparo duplo paralelo (125% = 925)
-        bullets.push(new Bullet({ x: this.x - 7, y: this.y - 12, vx: 0, vy: baseVy, damage: 1, isPlayer: true, color }));
-        bullets.push(new Bullet({ x: this.x + 7, y: this.y - 12, vx: 0, vy: baseVy, damage: 1, isPlayer: true, color }));
-        break;
-
-      case 3:
-        // Power 3: Disparo triplo (156.25% = 1156)
-        bullets.push(new Bullet({ x: this.x, y: this.y - 14, vx: 0, vy: baseVy, damage: 1, isPlayer: true, color }));
-        bullets.push(new Bullet({ x: this.x - 9, y: this.y - 10, vx: -70 * mult, vy: baseVy * 0.98, damage: 1, isPlayer: true, color }));
-        bullets.push(new Bullet({ x: this.x + 9, y: this.y - 10, vx: 70 * mult, vy: baseVy * 0.98, damage: 1, isPlayer: true, color }));
-        break;
-
-      case 4:
-        // Power 4: Formação de 5 projéteis pesados em leque (195.31% = 1445)
-        bullets.push(new Bullet({ x: this.x, y: this.y - 16, vx: 0, vy: baseVy, damage: 1.5, isPlayer: true, color }));
-        bullets.push(new Bullet({ x: this.x - 8, y: this.y - 12, vx: -55 * mult, vy: baseVy * 0.98, damage: 1, isPlayer: true, color }));
-        bullets.push(new Bullet({ x: this.x + 8, y: this.y - 12, vx: 55 * mult, vy: baseVy * 0.98, damage: 1, isPlayer: true, color }));
-        bullets.push(new Bullet({ x: this.x - 16, y: this.y - 6, vx: -130 * mult, vy: baseVy * 0.95, damage: 1, isPlayer: true, color }));
-        bullets.push(new Bullet({ x: this.x + 16, y: this.y - 6, vx: 130 * mult, vy: baseVy * 0.95, damage: 1, isPlayer: true, color }));
-        break;
-
-      case 5:
-      default:
-        // OVERDRIVE: Hiper-disparo de alta cobertura e velocidade máxima (244.14% = 1807)
-        bullets.push(new Bullet({ x: this.x - 5, y: this.y - 16, vx: 0, vy: baseVy, damage: 2, isPlayer: true, color: '#ffffff', width: 8, height: 18 }));
-        bullets.push(new Bullet({ x: this.x + 5, y: this.y - 16, vx: 0, vy: baseVy, damage: 2, isPlayer: true, color: '#ffffff', width: 8, height: 18 }));
-        bullets.push(new Bullet({ x: this.x - 12, y: this.y - 10, vx: -75 * mult, vy: baseVy * 0.97, damage: 1.5, isPlayer: true, color: '#ffea00' }));
-        bullets.push(new Bullet({ x: this.x + 12, y: this.y - 10, vx: 75 * mult, vy: baseVy * 0.97, damage: 1.5, isPlayer: true, color: '#ffea00' }));
-        bullets.push(new Bullet({ x: this.x - 20, y: this.y - 4, vx: -160 * mult, vy: baseVy * 0.94, damage: 1, isPlayer: true, color: '#ff0077' }));
-        bullets.push(new Bullet({ x: this.x + 20, y: this.y - 4, vx: 160 * mult, vy: baseVy * 0.94, damage: 1, isPlayer: true, color: '#ff0077' }));
-        break;
-    }
+    const handler = getShipWeaponHandler(this.shipConfig?.id);
+    handler(this, bullets, mult, this.power, this.isOverdrive());
   }
 
   updateSkills(dt, input, bullets, particleSystem, enemies, boss, audioManager = null) {
@@ -247,15 +228,15 @@ export class Player {
       }
     }
 
-    // Causa dano em área a todos os inimigos visíveis
+    // Causa dano controlado em área a todos os inimigos visíveis
     for (const enemy of enemies) {
       if (enemy.active) {
-        enemy.takeDamage(4, particleSystem);
+        enemy.takeDamage(3, particleSystem);
       }
     }
 
     if (boss && boss.active) {
-      boss.takeDamage(8, particleSystem);
+      boss.takeDamage(6, particleSystem);
     }
   }
 
@@ -263,8 +244,8 @@ export class Player {
     particleSystem.spawnFloatingText(this.x, this.y - 25, 'MISSILES!', '#ff3838');
     const angles = [-0.6, -0.2, 0.2, 0.6];
     for (const a of angles) {
-      const vx = Math.sin(a) * 350;
-      const vy = -Math.cos(a) * 350;
+      const vx = Math.sin(a) * 280;
+      const vy = -Math.cos(a) * 280;
       bullets.push(new Bullet({
         x: this.x + (Math.sin(a) * 12),
         y: this.y - 10,
@@ -272,7 +253,7 @@ export class Player {
         vy,
         width: 8,
         height: 16,
-        damage: 5,
+        damage: 3,
         isPlayer: true,
         type: 'missile',
         homing: true
@@ -298,6 +279,12 @@ export class Player {
   }
 
   takeDamage(particleSystem, audioManager = null) {
+    // Override de Dev Mode: Invencibilidade total
+    if (this.isInvincibleDev) {
+      particleSystem.spawnHitSparks(this.x, this.y, '#ffea00', 4);
+      return false;
+    }
+
     // Se o escudo de energia estiver ativo, absorve o golpe completamente
     if (this.skills.w.activeTimer > 0) {
       particleSystem.spawnHitSparks(this.x, this.y, '#00f0ff', 8);
@@ -333,13 +320,15 @@ export class Player {
       }
     }
 
-    const spriteKey = this.isOverdrive() ? 'player_overdrive' : 'player';
+    const spriteKey = this.isOverdrive() 
+      ? (this.shipConfig?.overdriveSpriteKey || 'player_overdrive') 
+      : (this.shipConfig?.spriteKey || 'player');
     const sprite = assetLoader.get(spriteKey);
 
     if (sprite) {
       ctx.drawImage(sprite, this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
     } else {
-      ctx.fillStyle = this.isOverdrive() ? '#ffb703' : '#00f0ff';
+      ctx.fillStyle = this.isOverdrive() ? '#ffb703' : (this.shipConfig?.color || '#00f0ff');
       ctx.fillRect(this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
     }
 
@@ -374,7 +363,7 @@ export class Player {
     this.targetX = this.x;
     this.targetY = this.y;
     this.lives = this.maxLives;
-    this.power = 1;
+    this.power = this.infiniteOverdriveDev ? 5 : 1;
     this.invulnerableTimer = 0;
     this.shootTimer = 0;
     this.skills.q.cooldown = 0;

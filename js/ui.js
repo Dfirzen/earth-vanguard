@@ -15,6 +15,7 @@ export class UIManager {
 
     // Elementos DOM de Telas
     this.screenMenu = document.getElementById('screen-menu');
+    this.screenShipSelect = document.getElementById('screen-ship-select');
     this.screenStageSelect = document.getElementById('screen-stage-select');
     this.screenInstructions = document.getElementById('screen-instructions');
     this.screenGameOver = document.getElementById('screen-gameover');
@@ -39,6 +40,7 @@ export class UIManager {
 
   showScreen(screenName) {
     this.screenMenu.classList.add('hidden');
+    if (this.screenShipSelect) this.screenShipSelect.classList.add('hidden');
     if (this.screenStageSelect) this.screenStageSelect.classList.add('hidden');
     this.screenInstructions.classList.add('hidden');
     this.screenGameOver.classList.add('hidden');
@@ -46,6 +48,7 @@ export class UIManager {
     this.screenVictory.classList.add('hidden');
 
     if (screenName === 'menu') this.screenMenu.classList.remove('hidden');
+    if (screenName === 'ship_select' && this.screenShipSelect) this.screenShipSelect.classList.remove('hidden');
     if (screenName === 'stage_select' && this.screenStageSelect) this.screenStageSelect.classList.remove('hidden');
     if (screenName === 'instructions') this.screenInstructions.classList.remove('hidden');
     if (screenName === 'gameover') this.screenGameOver.classList.remove('hidden');

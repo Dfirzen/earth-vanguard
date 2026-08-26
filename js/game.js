@@ -1,5 +1,7 @@
 import { WorldManager } from './stages/worldManager.js';
 import { getRandomEliteConfig } from './stages/bossRegistry.js';
+import { getAvailableShips, getDefaultShip, getShipById } from './ships/shipRegistry.js';
+import { ShipSelectionUI } from './ships/shipSelection.js';
 import { AssetLoader } from './assetLoader.js';
 import { InputManager } from './input.js';
 import { Player } from './player.js';
@@ -12,15 +14,14 @@ import { UIManager } from './ui.js';
 import { AudioManager } from './audio.js';
 
 /**
- * Orquestrador Principal do Jogo (Game) — Versão 1.2 (WorldManager & AttackRegistry)
+ * Orquestrador Principal do Jogo (Game) — Versão 1.4 (ShipSelection + DevMode)
  * 
  * Funcionalidades:
  * - Ciclo de vida completo das 10 Fases do Mundo 1 via WorldManager
  * - Sistema de ELITE ENEMIES (mini-bosses antigos retornam a partir da Fase 4 com HP reduzido e Power-Up 100% garantido)
  * - Sistema centralizado de áudio com Web Audio API (SFX procedural e BGM contínua)
- * - Cadência do jogador em 0.1s (~10 disparos/s)
- * - Seleção de Fases e persistência de desbloqueio retrocompatível
- * - Encontros com 9 Mini-Bosses e o Boss Final TERRA BREAKER em 3 Fases
+ * - Fluxo cirúrgico de Naves: MENU -> SELEÇÃO DE NAVE -> SELEÇÃO DE FASE -> JOGO
+ * - Dev Mode condicional (Exclusivo para ambiente de desenvolvimento Vite)
  */
 
 export class Game {
@@ -41,6 +42,23 @@ export class Game {
     this.background = new Background(this.width, this.height);
     this.particleSystem = new ParticleSystem();
     this.player = new Player(this.width, this.height);
+    this.selectedShip = getDefaultShip();
+
+    // Módulo de Seleção de Naves
+    this.shipSelectionUI = new ShipSelectionUI({
+      assetLoader: this.assetLoader,
+      onConfirm: (ship) => {
+        this.selectedShip = ship;
+        this.shipSelectionUI.close();
+        this.openStageSelect(this.currentWorldId);
+      },
+      onBack: () => {
+        this.shipSelectionUI.close();
+        this.state = 'MENU';
+        this.audio.playMusic('menu');
+        this.ui.showScreen('menu');
+      }
+    });
 
     // Listas de Entidades
     this.bullets = [];
@@ -50,12 +68,19 @@ export class Game {
     this.activeElite = null;
 
     // Estado Geral do Jogo
-    this.state = 'MENU'; // 'MENU', 'STAGE_SELECT', 'PLAYING', 'GAMEOVER', 'STAGE_CLEAR', 'VICTORY'
+    this.state = 'MENU'; // 'MENU', 'SHIP_SELECT', 'STAGE_SELECT', 'PLAYING', 'GAMEOVER', 'STAGE_CLEAR', 'VICTORY'
     this.score = 0;
     this.highScore = parseInt(localStorage.getItem('earth_vanguard_highscore') || '0', 10);
     this.currentWorldId = 1;
     this.currentStageNumber = 1;
     this.currentStageConfig = this.worldManager.getStage(this.currentWorldId, 1);
+
+    // Inicialização do Dev Mode (Apenas no ambiente local de desenvolvimento)
+    if (import.meta.env.DEV) {
+      import('./dev/devMenu.js').then(({ DevMenu }) => {
+        this.devMenu = new DevMenu(this);
+      }).catch(() => {});
+    }
 
     // Sistema de Contador de Power-Up (10 abates comuns = 1 Power-Up Carrier)
     this.powerupKills = 0;
@@ -108,13 +133,13 @@ export class Game {
       });
     }
 
-    // Menu Principal
+    // Menu Principal -> Vai para a Seleção de Nave
     document.getElementById('btn-play').addEventListener('click', () => {
-      this.startStage(this.worldManager.getUnlockedStage(this.currentWorldId), this.currentWorldId);
+      this.openShipSelect();
     });
 
     document.getElementById('btn-stage-select').addEventListener('click', () => {
-      this.openStageSelect(this.currentWorldId);
+      this.openShipSelect();
     });
 
     document.getElementById('btn-how-to-play').addEventListener('click', () => {
@@ -127,11 +152,9 @@ export class Game {
       this.ui.showScreen('menu');
     });
 
-    // Tela de Seleção de Fases
+    // Tela de Seleção de Fases -> Volta para Seleção de Nave
     document.getElementById('btn-stageselect-back').addEventListener('click', () => {
-      this.state = 'MENU';
-      this.audio.playMusic('menu');
-      this.ui.showScreen('menu');
+      this.openShipSelect();
     });
 
     // Tela de Game Over
@@ -188,9 +211,28 @@ export class Game {
       this.audio.playMusic('menu');
       this.ui.showScreen('menu');
     });
+
+    // Teclado Global para Navegação entre Telas de Menu
+    window.addEventListener('keydown', (e) => {
+      if (this.state === 'SHIP_SELECT') {
+        this.shipSelectionUI.handleKeyDown(e.key);
+      } else if (this.state === 'STAGE_SELECT') {
+        if (e.key === 'Escape') {
+          this.openShipSelect();
+        }
+      }
+    });
+  }
+
+  openShipSelect() {
+    this.state = 'SHIP_SELECT';
+    this.audio.playMusic('menu');
+    this.ui.showScreen('ship_select');
+    this.shipSelectionUI.open();
   }
 
   openStageSelect(worldId = 1) {
+    this.shipSelectionUI.close();
     this.currentWorldId = worldId;
     this.state = 'STAGE_SELECT';
     this.audio.playMusic('menu');
@@ -207,6 +249,22 @@ export class Game {
       },
       world ? world.name : null
     );
+  }
+
+  /**
+   * Inicializa uma sessão de teste do Dev Mode sem persistir ou alterar o progresso normal.
+   */
+  startDevSession({ worldId = 1, stageNumber = 1, shipId = 'vanguard_blue', powerLevel = 1, invincibility = false, infiniteOverdrive = false }) {
+    this.shipSelectionUI.close();
+    this.selectedShip = getShipById(shipId);
+    this.player.setShip(this.selectedShip);
+    this.player.reset();
+    this.player.isInvincibleDev = !!invincibility;
+    this.player.infiniteOverdriveDev = !!infiniteOverdrive;
+    this.player.power = infiniteOverdrive ? 5 : Math.max(1, Math.min(5, powerLevel));
+
+    // Inicia diretamente a fase especificada
+    this.startStage(stageNumber, worldId);
   }
 
   startStage(stageNumber, worldId = this.currentWorldId || 1) {
@@ -262,7 +320,8 @@ export class Game {
     this.powerups.length = 0;
     this.particleSystem.clear();
 
-    // Mantém o jogador pronto
+    // Mantém o jogador pronto com a nave configurada
+    this.player.setShip(this.selectedShip);
     this.player.reset();
     this.input.reset(this.width / 2, this.height - 90);
 
@@ -313,7 +372,7 @@ export class Game {
     // 2. Atualização dos Projéteis
     for (let i = this.bullets.length - 1; i >= 0; i--) {
       const b = this.bullets[i];
-      b.update(dt, this.enemies, this.boss || this.activeElite);
+      b.update(dt, this.enemies, this.boss || this.activeElite, this.bullets, this.particleSystem);
       if (!b.active) {
         this.bullets.splice(i, 1);
       }
@@ -463,13 +522,13 @@ export class Game {
       type = 'basic';
     }
 
-    let hp = 2;
+    let hp = 4;
     let scoreVal = 100;
 
-    if (type === 'fast') { hp = 1; scoreVal = 150; }
-    else if (type === 'shooter') { hp = 4; scoreVal = 300; }
-    else if (type === 'heavy') { hp = 6; scoreVal = 400; }
-    else if (type === 'kamikaze') { hp = 1; scoreVal = 250; }
+    if (type === 'fast') { hp = 2; scoreVal = 150; }
+    else if (type === 'shooter') { hp = 7; scoreVal = 300; }
+    else if (type === 'heavy') { hp = 12; scoreVal = 400; }
+    else if (type === 'kamikaze') { hp = 2; scoreVal = 250; }
 
     this.enemies.push(new Enemy({
       x: spawnX,
@@ -491,7 +550,7 @@ export class Game {
       x: spawnX,
       y: -40,
       type: 'powerup_carrier',
-      hp: 5,
+      hp: 10,
       scoreValue: 500
     }));
   }

@@ -17,7 +17,7 @@ export class Enemy {
     x,
     y,
     type = 'basic',
-    hp = 2,
+    hp = null,
     scoreValue = 100,
     speed = 110
   }) {
@@ -25,8 +25,8 @@ export class Enemy {
     this.y = y;
     this.startX = x;
     this.type = type;
-    this.hp = hp;
-    this.maxHp = hp;
+    this.hp = hp || 4;
+    this.maxHp = this.hp;
     this.scoreValue = scoreValue;
     this.speed = speed;
     this.active = true;
@@ -34,11 +34,13 @@ export class Enemy {
     this.hitFlashTimer = 0;
     this.isPowerupCarrier = (type === 'powerup_carrier');
 
-    // Configuração de dimensões, velocidades e ataques por tipo (balanceamento de velocidade V3)
+    // Configuração de dimensões, velocidades e ataques por tipo (balanceamento de velocidade e HP V4)
     switch (type) {
       case 'fast':
         this.width = 20;
         this.height = 24;
+        this.hp = hp || 2;
+        this.maxHp = this.hp;
         this.vy = 72; // Reduzido de 190 para 72 (permanece ~9s em tela com ziguezague)
         this.vx = 0;
         this.shootTimer = 1.2 + Math.random() * 0.8;
@@ -49,7 +51,7 @@ export class Enemy {
       case 'heavy':
         this.width = 34;
         this.height = 30;
-        this.hp = hp || 6;
+        this.hp = hp || 12;
         this.maxHp = this.hp;
         this.vy = 30; // Reduzido de 65 para 30 (cruzador lento e imponente, ~21s em tela)
         this.vx = 0;
@@ -61,7 +63,7 @@ export class Enemy {
       case 'shooter':
         this.width = 28;
         this.height = 26;
-        this.hp = hp || 4;
+        this.hp = hp || 7;
         this.maxHp = this.hp;
         this.vy = 42; // Reduzido de 90 para 42 durante entrada
         this.targetY = 80 + Math.random() * 110;
@@ -74,7 +76,7 @@ export class Enemy {
       case 'kamikaze':
         this.width = 22;
         this.height = 22;
-        this.hp = hp || 1;
+        this.hp = hp || 2;
         this.maxHp = this.hp;
         this.vy = 45; // Reduzido de 95 para 45 antes de travar mira
         this.vx = 0;
@@ -87,7 +89,7 @@ export class Enemy {
       case 'powerup_carrier':
         this.width = 28;
         this.height = 28;
-        this.hp = hp || 5;
+        this.hp = hp || 10;
         this.maxHp = this.hp;
         this.vy = 34; // Reduzido de 75 para 34 (permanece ~19s em tela, fácil de focar)
         this.shootTimer = 1.2;
@@ -99,7 +101,7 @@ export class Enemy {
       default:
         this.width = 24;
         this.height = 24;
-        this.hp = hp || 2;
+        this.hp = hp || 4;
         this.maxHp = this.hp;
         this.vy = speed ? Math.min(speed, 48) : 48; // Reduzido de 110 para 48 (~13s em tela)
         this.vx = 0;

@@ -1,4 +1,5 @@
 import { generateCommonSprites } from './sprites/commonSprites.js';
+import { generatePlayableShipSprites } from './sprites/playableShipSprites.js';
 import { generateWorld1BossSprites } from './sprites/world1BossSprites.js';
 
 /**
@@ -66,7 +67,13 @@ export class AssetLoader {
       this.proceduralSprites.set(key, canvas);
     }
 
-    // 2. Sprites dos Chefes do Mundo 1
+    // 2. Sprites das Naves Jogáveis e Projéteis Personalizados
+    const playableShips = generatePlayableShipSprites();
+    for (const [key, canvas] of Object.entries(playableShips)) {
+      this.proceduralSprites.set(key, canvas);
+    }
+
+    // 3. Sprites dos Chefes do Mundo 1
     const world1Bosses = generateWorld1BossSprites();
     for (const [key, canvas] of Object.entries(world1Bosses)) {
       this.proceduralSprites.set(key, canvas);
