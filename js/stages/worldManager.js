@@ -18,7 +18,10 @@ export class WorldManager {
     // Registra o Mundo 1 padrão
     this.registerWorld(1, 'MUNDO 1: TERRA', WORLD_1_STAGES);
 
-    // Carrega ou migra o progresso
+    // Limpa quaisquer dados legados ou salvos anteriormente no localStorage
+    this.clearStorage();
+
+    // Inicializa o progresso em memória zerado na Fase 1 (sem persistência entre reloads)
     this.progress = this.loadProgress();
   }
 
@@ -68,49 +71,35 @@ export class WorldManager {
   }
 
   /**
-   * Carrega o progresso do jogador com migração transparente para o formato anterior.
+   * Limpa chaves salvas no localStorage para garantir que a inicialização comece do início.
    */
-  loadProgress() {
+  clearStorage() {
     try {
-      const saved = localStorage.getItem(this.progressKey);
-      if (saved) {
-        return JSON.parse(saved);
-      }
-
-      // Migração de formato legado (earth_vanguard_unlocked_stage = '7')
-      const legacyStage = parseInt(localStorage.getItem(this.legacyKey) || '1', 10);
-      const migrated = {
-        currentWorld: 1,
-        currentStage: legacyStage || 1,
-        unlockedStages: {
-          1: legacyStage || 1
-        }
-      };
-
-      this.saveProgress(migrated);
-      return migrated;
+      localStorage.removeItem(this.progressKey);
+      localStorage.removeItem(this.legacyKey);
     } catch {
-      return {
-        currentWorld: 1,
-        currentStage: 1,
-        unlockedStages: { 1: 1 }
-      };
+      // Ignora falhas em ambientes sem acesso a storage
     }
   }
 
   /**
-   * Salva o progresso no localStorage.
+   * Retorna a estrutura inicial padrão de progresso (Fase 1).
+   */
+  loadProgress() {
+    return {
+      currentWorld: 1,
+      currentStage: 1,
+      unlockedStages: { 1: 1 }
+    };
+  }
+
+  /**
+   * Mantém o progresso apenas em memória durante a sessão atual.
+   * Não grava no localStorage para que ao reabrir o jogo o progresso reinicie do zero.
    */
   saveProgress(data = null) {
-    try {
-      const toSave = data || this.progress;
-      localStorage.setItem(this.progressKey, JSON.stringify(toSave));
-      // Mantém a chave legada sincronizada para compatibilidade externa
-      if (toSave.unlockedStages && toSave.unlockedStages[1]) {
-        localStorage.setItem(this.legacyKey, String(toSave.unlockedStages[1]));
-      }
-    } catch {
-      // Ignora falhas em ambientes sem acesso a storage
+    if (data) {
+      this.progress = data;
     }
   }
 

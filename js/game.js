@@ -43,6 +43,7 @@ export class Game {
     this.particleSystem = new ParticleSystem();
     this.player = new Player(this.width, this.height);
     this.selectedShip = getDefaultShip();
+    this.pendingNavTarget = 'PLAY'; // 'PLAY' (inicia Fase 1) ou 'STAGE_SELECT' (abre seleção de fases)
 
     // Módulo de Seleção de Naves
     this.shipSelectionUI = new ShipSelectionUI({
@@ -50,7 +51,11 @@ export class Game {
       onConfirm: (ship) => {
         this.selectedShip = ship;
         this.shipSelectionUI.close();
-        this.openStageSelect(this.currentWorldId);
+        if (this.pendingNavTarget === 'STAGE_SELECT') {
+          this.openStageSelect(this.currentWorldId);
+        } else {
+          this.startStage(1, this.currentWorldId);
+        }
       },
       onBack: () => {
         this.shipSelectionUI.close();
@@ -67,10 +72,13 @@ export class Game {
     this.boss = null;
     this.activeElite = null;
 
-    // Estado Geral do Jogo
+    // Estado Geral do Jogo (Inicia sempre zerado)
     this.state = 'MENU'; // 'MENU', 'SHIP_SELECT', 'STAGE_SELECT', 'PLAYING', 'GAMEOVER', 'STAGE_CLEAR', 'VICTORY'
     this.score = 0;
-    this.highScore = parseInt(localStorage.getItem('earth_vanguard_highscore') || '0', 10);
+    this.highScore = 0;
+    try {
+      localStorage.removeItem('earth_vanguard_highscore');
+    } catch {}
     this.currentWorldId = 1;
     this.currentStageNumber = 1;
     this.currentStageConfig = this.worldManager.getStage(this.currentWorldId, 1);
@@ -135,10 +143,12 @@ export class Game {
 
     // Menu Principal -> Vai para a Seleção de Nave
     document.getElementById('btn-play').addEventListener('click', () => {
+      this.pendingNavTarget = 'PLAY';
       this.openShipSelect();
     });
 
     document.getElementById('btn-stage-select').addEventListener('click', () => {
+      this.pendingNavTarget = 'STAGE_SELECT';
       this.openShipSelect();
     });
 
@@ -679,7 +689,6 @@ export class Game {
     this.score += points;
     if (this.score > this.highScore) {
       this.highScore = this.score;
-      localStorage.setItem('earth_vanguard_highscore', String(this.highScore));
     }
     if (showFloating) {
       this.particleSystem.spawnFloatingText(x, y, `+${points}`, '#ffea00', '8px');
