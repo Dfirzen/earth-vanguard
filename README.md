@@ -101,3 +101,5 @@ Este repositório já possui configuração automatizada com **GitHub Actions** 
 ## 📄 Licença
 
 Distribuído sob a licença [MIT](LICENSE).
+
+Jogue e teste em: https://dfirzen.github.io/earth-vanguard/
