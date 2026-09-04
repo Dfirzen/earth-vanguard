@@ -20,20 +20,54 @@ export class InputManager {
       w: false,
       e: false
     };
+    this.activeMovePointerId = null;
+    this.touchOffsetY = 64;
 
     this.initListeners();
   }
 
   initListeners() {
-    // Rastreamento do Mouse
-    window.addEventListener('mousemove', (e) => this.handlePointerMove(e.clientX, e.clientY));
-    
-    // Toque básico para telas móveis
-    window.addEventListener('touchmove', (e) => {
-      if (e.touches.length > 0) {
-        this.handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+    // Pointer Events unificam mouse, caneta e touch. No touch a nave fica
+    // ligeiramente acima do dedo para preservar leitura e precisão.
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') {
+        this.handlePointerMove(e.clientX, e.clientY);
+        return;
       }
-    }, { passive: false });
+      if (this.activeMovePointerId !== null) return;
+      this.activeMovePointerId = e.pointerId;
+      this.canvas.setPointerCapture?.(e.pointerId);
+      this.handlePointerMove(e.clientX, e.clientY, this.touchOffsetY);
+      e.preventDefault();
+    });
+
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'mouse') {
+        this.handlePointerMove(e.clientX, e.clientY);
+      } else if (e.pointerId === this.activeMovePointerId) {
+        this.handlePointerMove(e.clientX, e.clientY, this.touchOffsetY);
+        e.preventDefault();
+      }
+    });
+
+    const releasePointer = (e) => {
+      if (e.pointerId === this.activeMovePointerId) this.activeMovePointerId = null;
+    };
+    this.canvas.addEventListener('pointerup', releasePointer);
+    this.canvas.addEventListener('pointercancel', releasePointer);
+
+    document.querySelectorAll('[data-skill]').forEach((button) => {
+      button.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.triggerAction(button.dataset.skill);
+        button.classList.add('pressed');
+      });
+      const release = () => button.classList.remove('pressed');
+      button.addEventListener('pointerup', release);
+      button.addEventListener('pointercancel', release);
+      button.addEventListener('pointerleave', release);
+    });
 
     // Teclado (Q, W, E)
     window.addEventListener('keydown', (e) => {
@@ -54,7 +88,7 @@ export class InputManager {
     });
   }
 
-  handlePointerMove(clientX, clientY) {
+  handlePointerMove(clientX, clientY, offsetY = 0) {
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
 
@@ -63,7 +97,7 @@ export class InputManager {
     const scaleY = this.canvas.height / rect.height;
 
     const mouseX = (clientX - rect.left) * scaleX;
-    const mouseY = (clientY - rect.top) * scaleY;
+    const mouseY = (clientY - rect.top) * scaleY - offsetY;
 
     // Limita à área jogável com margem de segurança
     this.targetX = Math.max(16, Math.min(this.canvas.width - 16, mouseX));
@@ -82,6 +116,26 @@ export class InputManager {
     return false;
   }
 
+  triggerAction(key) {
+    const k = key?.toLowerCase();
+    if (k === 'q' || k === 'w' || k === 'e') this.keyPressTriggers[k] = true;
+  }
+
+  setGameplayActive(active) {
+    document.getElementById('arcade-cabinet')?.classList.toggle('gameplay-active', active);
+  }
+
+  updateSkillControls(skills) {
+    document.querySelectorAll('[data-skill]').forEach((button) => {
+      const skill = skills?.[button.dataset.skill];
+      if (!skill) return;
+      button.classList.toggle('cooldown', !skill.ready);
+      button.setAttribute('aria-disabled', String(!skill.ready));
+      const label = button.querySelector('span:last-child');
+      if (label) label.textContent = skill.ready ? button.dataset.label : `${skill.cooldown.toFixed(1)}s`;
+    });
+  }
+
   reset(defaultX, defaultY) {
     this.targetX = defaultX;
     this.targetY = defaultY;
@@ -91,5 +145,6 @@ export class InputManager {
     this.keyPressTriggers.q = false;
     this.keyPressTriggers.w = false;
     this.keyPressTriggers.e = false;
+    this.activeMovePointerId = null;
   }
 }

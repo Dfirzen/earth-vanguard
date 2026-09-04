@@ -13,6 +13,18 @@
       <!-- Elemento Canvas Principal (360x640) -->
       <canvas id="game-canvas" width="360" height="640"></canvas>
 
+      <div id="touch-skill-controls" class="touch-skill-controls" aria-label="Habilidades especiais">
+        <button class="touch-skill-btn touch-skill-q" data-skill="q" data-label="EMP" aria-label="Ativar Pulso EMP">
+          <span class="touch-skill-key">Q</span><span>EMP</span>
+        </button>
+        <button class="touch-skill-btn touch-skill-w" data-skill="w" data-label="SHIELD" aria-label="Ativar Escudo">
+          <span class="touch-skill-key">W</span><span>SHIELD</span>
+        </button>
+        <button class="touch-skill-btn touch-skill-e" data-skill="e" data-label="MISSILE" aria-label="Ativar Mísseis">
+          <span class="touch-skill-key">E</span><span>MISSILE</span>
+        </button>
+      </div>
+
       <!-- Efeitos de scanline e vinheta CRT -->
       <div class="scanlines-overlay"></div>
       <div class="crt-vignette"></div>
@@ -22,21 +34,73 @@
         <span id="audio-icon">🔊</span>
       </button>
 
-      <!-- Menu Principal -->
-      <div id="screen-menu" class="ui-overlay">
-        <h1 class="menu-title">EARTH<br/>VANGUARD</h1>
-        <p class="menu-subtitle">Alien Invasion Protocol</p>
-        <div class="menu-actions">
-          <button id="btn-play" class="arcade-btn">
-            <span>▶</span> JOGAR
-          </button>
-          <button id="btn-stage-select" class="arcade-btn secondary">
-            SELEÇÃO DE FASE
-          </button>
-          <button id="btn-how-to-play" class="arcade-btn secondary">
-            COMO JOGAR
-          </button>
+      <!-- Hangar de Comando -->
+      <div id="screen-menu" class="ui-overlay hangar-screen">
+        <div class="hangar-backdrop" aria-hidden="true">
+          <span class="hangar-orbit orbit-one"></span>
+          <span class="hangar-orbit orbit-two"></span>
+          <span class="hangar-beacon"></span>
         </div>
+
+        <header class="hangar-topbar">
+          <div class="hangar-currency" aria-label="Vanguard Points">
+            <span class="hangar-coin">◆</span><strong id="hangar-vp">0000</strong><small>VP</small>
+          </div>
+          <div class="hangar-top-actions">
+            <div class="hangar-total-stars" aria-label="Estrelas conquistadas"><span>★</span><strong id="hangar-total-stars">000/100</strong></div>
+            <button id="btn-how-to-play" class="hangar-icon-btn" type="button" aria-label="Como jogar" title="Como jogar">?</button>
+          </div>
+        </header>
+
+        <section class="hangar-world-panel" aria-label="Seleção de mundo">
+          <button id="hangar-world-prev" class="hangar-nav-arrow" type="button" aria-label="Mundo anterior">‹</button>
+          <div class="hangar-world-copy">
+            <span id="hangar-world-code">WORLD 01</span>
+            <h1 id="hangar-world-name">TERRA</h1>
+            <div class="hangar-side-switch" aria-label="Seleção de lado">
+              <button id="hangar-side-a" class="active" type="button">LADO A</button>
+              <button id="hangar-side-b" class="locked" type="button" aria-disabled="true"><span>◆</span> LADO B</button>
+            </div>
+          </div>
+          <button id="hangar-world-next" class="hangar-nav-arrow" type="button" aria-label="Próximo mundo">›</button>
+        </section>
+
+        <section class="hangar-mission-panel" aria-label="Seleção de missão">
+          <div class="hangar-section-label">
+            <span id="hangar-stage-code">MISSÃO 01 // LADO A</span>
+            <small id="hangar-progress-label">1/10 LIBERADAS</small>
+          </div>
+          <div id="hangar-stage-grid" class="hangar-stage-grid"></div>
+          <div class="hangar-mission-data">
+            <div>
+              <strong id="hangar-stage-name">FLORESTA</strong>
+              <small id="hangar-stage-boss">ALVO: IRON WOLF</small>
+            </div>
+            <div class="hangar-rating" aria-label="Avaliação da missão">
+              <span id="hangar-stars">☆☆☆☆☆</span>
+              <small id="hangar-highscore">REC 00000000</small>
+            </div>
+          </div>
+        </section>
+
+        <section class="hangar-diorama" aria-label="Base avançada e nave equipada">
+          <canvas id="hangar-diorama-canvas" width="332" height="252" aria-label="Diorama animado da missão selecionada"></canvas>
+          <button id="hangar-diorama-shop" class="diorama-side-action left" type="button" aria-label="Abrir loja"><span>◇</span><small>ARSENAL</small></button>
+          <button id="hangar-diorama-ship" class="diorama-side-action right" type="button" aria-label="Trocar nave"><span>△</span><small>NAVE</small></button>
+          <div class="hangar-ship-identity">
+            <strong id="hangar-ship-name">VANGUARD</strong>
+            <span id="hangar-ship-title">Vanguarda Estelar</span>
+          </div>
+        </section>
+
+        <button id="hangar-btn-launch" class="hangar-launch-main" type="button"><span>▶</span><strong>DECOLAR</strong><small id="hangar-launch-stage">MISSÃO 01</small></button>
+
+        <footer class="hangar-bottom-nav">
+          <button id="hangar-btn-shop" type="button"><span>◇</span><small>LOJA</small></button>
+          <button class="active" type="button" aria-current="page"><span>⌂</span><small>BASE</small></button>
+          <button id="hangar-btn-ship" type="button"><span>△</span><small>NAVES</small></button>
+          <button id="hangar-btn-help" type="button"><span>?</span><small>AJUDA</small></button>
+        </footer>
       </div>
 
       <!-- Tela de Seleção de Naves -->
@@ -137,6 +201,18 @@
           <button id="btn-back-menu" class="arcade-btn" style="width: 100%;">
             ENTENDIDO
           </button>
+        </div>
+      </div>
+
+      <!-- Placeholder da Loja (economia será implementada em etapa posterior) -->
+      <div id="screen-shop" class="ui-overlay hidden">
+        <div class="modal-card shop-placeholder-card">
+          <span class="shop-placeholder-icon">◇</span>
+          <p class="hangar-brand-kicker">ARMORY LINK</p>
+          <h2 class="modal-title">LOJA EM PREPARAÇÃO</h2>
+          <p class="shop-placeholder-copy">O setor de engenharia ainda está calibrando os módulos de tiro, mísseis, EMP e escudo.</p>
+          <div class="shop-placeholder-vp"><span>SEU SALDO</span><strong id="shop-vp">0000 VP</strong></div>
+          <button id="btn-shop-back" class="arcade-btn" type="button">VOLTAR AO HANGAR</button>
         </div>
       </div>
 

@@ -11,14 +11,15 @@ import { getAllShips } from './shipRegistry.js';
  */
 
 export class ShipSelectionUI {
-  constructor({ assetLoader, onConfirm, onBack }) {
+  constructor({ assetLoader, onConfirm, onBack, initialShipId = null }) {
     this.assetLoader = assetLoader;
     this.onConfirm = onConfirm;
     this.onBack = onBack;
 
     this.ships = getAllShips();
-    this.selectedIndex = 0; // Índice em foco/selecionado (inicia na Vanguard)
-    this.selectedShip = this.ships[0]; // Nave confirmada para a sessão
+    const initialIndex = this.ships.findIndex(ship => ship.id === initialShipId && ship.available);
+    this.selectedIndex = initialIndex >= 0 ? initialIndex : 0;
+    this.selectedShip = this.ships[this.selectedIndex];
 
     // Elementos DOM
     this.containerEl = document.getElementById('screen-ship-select');
@@ -55,8 +56,9 @@ export class ShipSelectionUI {
    * Abre e atualiza a tela com a nave padrão selecionada
    */
   open() {
-    this.selectedIndex = 0;
-    this.selectedShip = this.ships[0];
+    const selectedIndex = this.ships.findIndex(ship => ship.id === this.selectedShip?.id && ship.available);
+    this.selectedIndex = selectedIndex >= 0 ? selectedIndex : 0;
+    this.selectedShip = this.ships[this.selectedIndex];
     this.renderSlots();
     this.renderActiveShip();
     this.startPreviewAnimation();

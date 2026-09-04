@@ -10,18 +10,14 @@ import { WORLD_1_STAGES } from './world1.js';
  */
 
 export class WorldManager {
-  constructor() {
+  constructor(playerProfile) {
     this.worlds = new Map();
-    this.progressKey = 'earth_vanguard_progress_v2';
-    this.legacyKey = 'earth_vanguard_unlocked_stage';
+    this.playerProfile = playerProfile;
 
     // Registra o Mundo 1 padrão
     this.registerWorld(1, 'MUNDO 1: TERRA', WORLD_1_STAGES);
 
-    // Limpa quaisquer dados legados ou salvos anteriormente no localStorage
-    this.clearStorage();
-
-    // Inicializa o progresso em memória zerado na Fase 1 (sem persistência entre reloads)
+    // Espelho retrocompatível para consumidores que ainda consultam progress.
     this.progress = this.loadProgress();
   }
 
@@ -71,21 +67,21 @@ export class WorldManager {
   }
 
   /**
-   * Limpa chaves salvas no localStorage para garantir que a inicialização comece do início.
-   */
-  clearStorage() {
-    try {
-      localStorage.removeItem(this.progressKey);
-      localStorage.removeItem(this.legacyKey);
-    } catch {
-      // Ignora falhas em ambientes sem acesso a storage
-    }
-  }
-
-  /**
    * Retorna a estrutura inicial padrão de progresso (Fase 1).
    */
   loadProgress() {
+    const profile = this.playerProfile ? this.playerProfile.getData() : null;
+    if (profile) {
+      const unlockedStages = {};
+      for (const [worldId, worldProgress] of Object.entries(profile.campaign)) {
+        unlockedStages[worldId] = worldProgress.sideAUnlockedStage;
+      }
+      return {
+        currentWorld: profile.lastSelection.worldId,
+        currentStage: profile.lastSelection.stage,
+        unlockedStages
+      };
+    }
     return {
       currentWorld: 1,
       currentStage: 1,
@@ -93,10 +89,6 @@ export class WorldManager {
     };
   }
 
-  /**
-   * Mantém o progresso apenas em memória durante a sessão atual.
-   * Não grava no localStorage para que ao reabrir o jogo o progresso reinicie do zero.
-   */
   saveProgress(data = null) {
     if (data) {
       this.progress = data;
@@ -109,6 +101,10 @@ export class WorldManager {
    * @returns {number}
    */
   getUnlockedStage(worldId = 1) {
+    if (this.playerProfile) {
+      const maxStage = this.getWorldStages(worldId).length || 1;
+      return Math.min(maxStage, this.playerProfile.getUnlockedStage(worldId));
+    }
     if (!this.progress.unlockedStages) {
       this.progress.unlockedStages = { 1: 1 };
     }
@@ -121,14 +117,27 @@ export class WorldManager {
    * @param {number} stageNumber 
    */
   unlockStage(worldId = 1, stageNumber = 1) {
+    const maxStage = this.getWorldStages(worldId).length || 1;
+    const safeStage = Math.min(maxStage, Math.max(1, Math.floor(Number(stageNumber) || 1)));
+    if (this.playerProfile) {
+      const changed = this.playerProfile.unlockStage(worldId, safeStage);
+      if (changed) {
+        this.progress.currentWorld = worldId;
+        this.progress.currentStage = safeStage;
+        this.progress.unlockedStages[worldId] = safeStage;
+      }
+      return changed;
+    }
     if (!this.progress.unlockedStages) {
       this.progress.unlockedStages = {};
     }
     const current = this.progress.unlockedStages[worldId] || 1;
-    if (stageNumber > current) {
-      this.progress.unlockedStages[worldId] = stageNumber;
+    if (safeStage > current) {
+      this.progress.unlockedStages[worldId] = safeStage;
       this.saveProgress();
+      return true;
     }
+    return false;
   }
 
   /**

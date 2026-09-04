@@ -1,3 +1,5 @@
+import { getMusicTrack } from './audio/musicRegistry.js';
+
 /**
  * Gerenciador de Áudio Centralizado (AudioManager) — Web Audio API
  * 
@@ -37,6 +39,9 @@ export class AudioManager {
       this.init();
       if (this.ctx && this.ctx.state === 'suspended') {
         this.ctx.resume();
+      }
+      if (this.currentTrack && !this.isMuted && !this.bgmTimer) {
+        this.startMusicLoop(this.currentTrack);
       }
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('keydown', unlock);
@@ -109,6 +114,7 @@ export class AudioManager {
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setValueAtTime(this.isMuted ? 0 : this.masterVolume, this.ctx.currentTime);
     }
+    if (!this.isMuted && this.currentTrack && !this.bgmTimer) this.startMusicLoop(this.currentTrack);
     return this.isMuted;
   }
 
@@ -446,15 +452,25 @@ export class AudioManager {
   // --- SINTETIZADOR DE MÚSICA DE FUNDO (BGM) ---
 
   playMusic(trackName) {
-    if (this.currentTrack === trackName) return;
-    this.stopMusic();
+    if (this.currentTrack === trackName && this.bgmTimer) return;
+    if (this.bgmTimer) {
+      clearInterval(this.bgmTimer);
+      this.bgmTimer = null;
+    }
     this.currentTrack = trackName;
 
     if (this.isMuted || !this.initialized) return;
     this.ensureContext();
 
+    this.startMusicLoop(trackName);
+  }
+
+  startMusicLoop(trackName) {
+    if (!this.ctx || this.isMuted || this.bgmTimer) return;
+
     this.bgmStep = 0;
-    const intervalMs = trackName === 'boss' || trackName === 'terra_breaker' ? 120 : 150;
+    const track = getMusicTrack(trackName);
+    const intervalMs = 60000 / track.bpm / 4;
 
     this.bgmTimer = setInterval(() => {
       if (!this.ctx || this.isMuted || this.ctx.state === 'suspended') return;
@@ -464,47 +480,52 @@ export class AudioManager {
 
   playBgmStep(trackName) {
     const t = this.ctx.currentTime;
-    this.bgmStep = (this.bgmStep + 1) % 32;
+    const track = getMusicTrack(trackName);
+    const step = this.bgmStep % track.bass.length;
+    this.bgmStep = (this.bgmStep + 1) % track.bass.length;
+    const stepDuration = 60 / track.bpm / 4;
 
-    // Padrão de Baixo Arcade
-    const bassScale = [73.42, 82.41, 87.31, 98.00, 110.00]; // D2, E2, F2, G2, A2
-    const bassFreq = bassScale[this.bgmStep % bassScale.length];
+    this.playMusicNote(track.bass[step], track.wave, t, stepDuration * .9, trackName === 'menu' ? .035 : .06);
+    this.playMusicNote(track.lead[step % track.lead.length], track.leadWave, t, stepDuration * .72, trackName === 'menu' ? .018 : .026);
 
+    if (track.octavePulse && step % 4 === 2 && track.bass[step] != null) {
+      this.playMusicNote(track.bass[step] + 12, 'square', t, stepDuration * .38, .014);
+    }
+    if (track.drums !== false) this.playMusicDrum(step, t, stepDuration, track.halfTime);
+  }
+
+  playMusicNote(midi, wave, time, duration, volume) {
+    if (midi == null) return;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
+    osc.type = wave || 'square';
+    osc.frequency.setValueAtTime(440 * Math.pow(2, (midi - 69) / 12), time);
+    gain.gain.setValueAtTime(volume, time);
+    gain.gain.exponentialRampToValueAtTime(.001, time + duration);
+    osc.connect(gain); gain.connect(this.musicGain);
+    osc.start(time); osc.stop(time + duration + .01);
+  }
 
-    osc.type = trackName === 'boss' ? 'sawtooth' : 'triangle';
-    osc.frequency.setValueAtTime(bassFreq, t);
-
-    const bassVol = trackName === 'menu' ? 0.04 : 0.08;
-    gain.gain.setValueAtTime(bassVol, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-
-    osc.connect(gain);
-    gain.connect(this.musicGain);
-
-    osc.start(t);
-    osc.stop(t + 0.13);
-
-    // Arpeggio Melódico Agudo (em compassos pares)
-    if (this.bgmStep % 2 === 0 && trackName !== 'menu') {
-      const melodyScale = [293.66, 349.23, 440.00, 523.25, 587.33]; // D4, F4, A4, C5, D5
-      const noteFreq = melodyScale[(this.bgmStep / 2) % melodyScale.length];
-
-      const melOsc = this.ctx.createOscillator();
-      const melGain = this.ctx.createGain();
-
-      melOsc.type = 'square';
-      melOsc.frequency.setValueAtTime(noteFreq, t);
-
-      melGain.gain.setValueAtTime(0.035, t);
-      melGain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
-
-      melOsc.connect(melGain);
-      melGain.connect(this.musicGain);
-
-      melOsc.start(t);
-      melOsc.stop(t + 0.11);
+  playMusicDrum(step, time, duration, halfTime = false) {
+    const beat = halfTime ? step % 8 : step % 4;
+    if (beat === 0) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(110, time);
+      osc.frequency.exponentialRampToValueAtTime(42, time + duration * .8);
+      gain.gain.setValueAtTime(.045, time);
+      gain.gain.exponentialRampToValueAtTime(.001, time + duration * .85);
+      osc.connect(gain); gain.connect(this.musicGain);
+      osc.start(time); osc.stop(time + duration);
+    } else if (beat === 2 || (!halfTime && beat === 3)) {
+      const source = this.ctx.createBufferSource();
+      const gain = this.ctx.createGain();
+      source.buffer = this.noiseBuffer;
+      gain.gain.setValueAtTime(beat === 2 ? .018 : .008, time);
+      gain.gain.exponentialRampToValueAtTime(.001, time + duration * .35);
+      source.connect(gain); gain.connect(this.musicGain);
+      source.start(time, 0, duration * .4);
     }
   }
 

@@ -1,0 +1,220 @@
+# CONTEXTO INICIAL — LEITURA DO PROJETO E ALINHAMENTO
+## Projeto: Earth Vanguard
+
+Quero que você comece esta tarefa SEM alterar o código.
+
+Existe um arquivo de contexto do projeto chamado:
+
+earth_vanguard_contexto_codex.md
+
+Primeiro:
+
+1. Leia esse arquivo inteiro.
+2. Depois leia a estrutura real da pasta do projeto.
+3. Analise os principais arquivos e módulos.
+4. Entenda como o jogo funciona atualmente.
+5. Compare o que está descrito no Markdown com o estado real do código.
+6. Identifique o que já está implementado, o que está parcial e o que ainda não existe.
+
+IMPORTANTE:
+
+NÃO comece implementando nada ainda.
+
+Nesta primeira etapa eu quero que você converse comigo sobre o projeto.
+
+==================================================
+OBJETIVO
+==================================================
+
+Quero que você funcione primeiro como alguém entrando no projeto e fazendo onboarding técnico.
+
+Depois de estudar o projeto, me explique com suas palavras:
+
+- como o jogo está estruturado;
+- como funciona o fluxo entre telas;
+- como funciona o gameplay;
+- como funcionam as naves;
+- como os tiros estão organizados;
+- como funciona Power / Overdrive;
+- como estão os inimigos;
+- como estão bosses e mini-bosses;
+- como funciona o WorldManager;
+- como funciona o Dev Mode;
+- como funciona o áudio;
+- como funciona o background;
+- como está o suporte mobile;
+- como funciona a persistência/localStorage;
+- como está o deploy para GitHub Pages.
+
+==================================================
+ARQUITETURA
+==================================================
+
+Quero que você identifique também:
+
+- quais partes são data-driven;
+- quais sistemas usam Registry;
+- quais usam Strategy;
+- quais configurações estão hardcoded;
+- quais arquivos são os principais hubs;
+- se existem God Objects novamente;
+- se há duplicação desnecessária;
+- se existe acoplamento preocupante;
+- se a arquitetura atual suporta novos mundos e novas naves sem grandes refatorações.
+
+Se Graphify estiver disponível no projeto, use-o para ajudar na análise.
+
+Se RTK estiver configurado, pode utilizá-lo para comandos de terminal quando fizer sentido.
+
+==================================================
+VALIDAÇÃO DO ESTADO ATUAL
+==================================================
+
+Antes de sugerir qualquer mudança, verifique:
+
+- branch atual;
+- git status;
+- alterações não commitadas;
+- estrutura de pastas;
+- package.json;
+- scripts disponíveis;
+- se `npm run build` passa;
+- se existem testes automatizados;
+- se existem warnings importantes;
+- se o projeto possui arquivos/configurações específicos para GitHub Pages.
+
+Não faça reset.
+Não descarte alterações.
+Não faça checkout destrutivo.
+Não faça commit.
+Não faça merge.
+
+==================================================
+QUERO CONVERSAR SOBRE OS PRÓXIMOS PASSOS
+==================================================
+
+Depois da análise, NÃO implemente automaticamente.
+
+Quero que você me apresente sua leitura do projeto e converse comigo sobre qual deveria ser a próxima etapa.
+
+Alguns assuntos que quero discutir:
+
+1. melhorar backgrounds;
+2. melhorar música;
+3. melhorar efeitos sonoros;
+4. suporte mobile;
+5. controles touch para especiais;
+6. melhorar identidade de tiro das naves;
+7. balanceamento;
+8. HP dos inimigos;
+9. bosses mais difíceis;
+10. bullet hell progressivo;
+11. economia para desbloquear naves;
+12. futuros mundos.
+
+Mas não assuma que essa ordem é definitiva.
+
+Depois de estudar o código, me diga qual sequência você considera mais segura e por quê.
+
+==================================================
+BACKGROUND
+==================================================
+
+Uma das áreas que provavelmente quero trabalhar em breve é background.
+
+Quero conversar sobre:
+
+- parallax;
+- backgrounds por fase;
+- backgrounds por mundo;
+- biomas;
+- performance em celular;
+- leitura dos projéteis;
+- separação de camadas;
+- se o sistema atual deve ser expandido ou reorganizado.
+
+Não altere ainda.
+
+Primeiro me mostre como o sistema atual funciona.
+
+==================================================
+MÚSICA E ÁUDIO
+==================================================
+
+Também quero melhorar a música.
+
+Hoje o jogo já possui áudio e tiros funcionando, mas quero discutir como podemos evoluir isso.
+
+Analise:
+
+- AudioManager;
+- música atual;
+- efeitos;
+- loops;
+- transições;
+- volume;
+- música de menu;
+- música de gameplay;
+- boss music;
+- possibilidade de música por mundo/fase.
+
+Se o áudio atual usa Web Audio API procedural, explique como está organizado e quais caminhos existem para melhorar sem destruir a arquitetura atual.
+
+Não implemente ainda.
+
+==================================================
+MOBILE
+==================================================
+
+O jogo também precisa funcionar bem no celular.
+
+Esse projeto pode ser reaproveitado em um evento no trabalho, com pessoas jogando diretamente pelo celular.
+
+Portanto, analise seriamente:
+
+- touch input;
+- arrastar a nave;
+- canvas responsivo;
+- orientação vertical;
+- HUD;
+- safe area;
+- botões de poderes;
+- performance;
+- compatibilidade com navegadores mobile.
+
+A ideia conceitual atual é:
+
+PC:
+Q / W / E
+
+MOBILE:
+botões touch equivalentes na lateral da tela.
+
+Mas quero sua avaliação antes de implementar.
+
+==================================================
+FORMATO DA SUA RESPOSTA
+==================================================
+
+Depois de estudar o projeto, responda para mim com:
+
+1. Resumo do que você entendeu do Earth Vanguard.
+2. Arquitetura atual.
+3. Estado real de cada sistema importante.
+4. Diferenças encontradas entre o Markdown e o código atual.
+5. Pontos fortes da arquitetura.
+6. Pontos que merecem atenção.
+7. Riscos de regressão.
+8. Situação mobile.
+9. Situação de áudio/música.
+10. Situação dos backgrounds.
+11. Sugestão de roadmap.
+12. Qual seria, na sua opinião, a próxima tarefa ideal.
+
+Depois disso:
+
+PARE.
+
+Não modifique arquivos.
+
+Quero conversar com você primeiro e decidir juntos o que será implementado.

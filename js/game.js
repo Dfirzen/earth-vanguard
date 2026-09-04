@@ -12,6 +12,8 @@ import { Background } from './background.js';
 import { ParticleSystem } from './particle.js';
 import { UIManager } from './ui.js';
 import { AudioManager } from './audio.js';
+import { PlayerProfile } from './progression/playerProfile.js';
+import { HangarUI } from './ui/hangar.js';
 
 /**
  * Orquestrador Principal do Jogo (Game) — Versão 1.4 (ShipSelection + DevMode)
@@ -34,7 +36,8 @@ export class Game {
     this.height = canvas.height;
 
     // Módulos
-    this.worldManager = new WorldManager();
+    this.playerProfile = new PlayerProfile();
+    this.worldManager = new WorldManager(this.playerProfile);
     this.assetLoader = new AssetLoader();
     this.audio = new AudioManager();
     this.input = new InputManager(canvas);
@@ -42,26 +45,29 @@ export class Game {
     this.background = new Background(this.width, this.height);
     this.particleSystem = new ParticleSystem();
     this.player = new Player(this.width, this.height);
-    this.selectedShip = getDefaultShip();
-    this.pendingNavTarget = 'PLAY'; // 'PLAY' (inicia Fase 1) ou 'STAGE_SELECT' (abre seleção de fases)
+    this.selectedShip = getShipById(this.playerProfile.getSelectedShip());
+    this.isDevSession = false;
+    this.pendingNavTarget = 'HANGAR';
 
     // Módulo de Seleção de Naves
     this.shipSelectionUI = new ShipSelectionUI({
       assetLoader: this.assetLoader,
+      initialShipId: this.selectedShip.id,
       onConfirm: (ship) => {
         this.selectedShip = ship;
+        this.playerProfile.setSelectedShip(ship.id);
         this.shipSelectionUI.close();
-        if (this.pendingNavTarget === 'STAGE_SELECT') {
+        if (this.pendingNavTarget === 'HANGAR') {
+          this.openHangar();
+        } else if (this.pendingNavTarget === 'STAGE_SELECT') {
           this.openStageSelect(this.currentWorldId);
         } else {
-          this.startStage(1, this.currentWorldId);
+          this.startStage(1, this.currentWorldId, { devSession: false });
         }
       },
       onBack: () => {
         this.shipSelectionUI.close();
-        this.state = 'MENU';
-        this.audio.playMusic('menu');
-        this.ui.showScreen('menu');
+        this.openHangar();
       }
     });
 
@@ -75,13 +81,35 @@ export class Game {
     // Estado Geral do Jogo (Inicia sempre zerado)
     this.state = 'MENU'; // 'MENU', 'SHIP_SELECT', 'STAGE_SELECT', 'PLAYING', 'GAMEOVER', 'STAGE_CLEAR', 'VICTORY'
     this.score = 0;
-    this.highScore = 0;
-    try {
-      localStorage.removeItem('earth_vanguard_highscore');
-    } catch {}
-    this.currentWorldId = 1;
-    this.currentStageNumber = 1;
-    this.currentStageConfig = this.worldManager.getStage(this.currentWorldId, 1);
+    this.highScore = this.playerProfile.getHighScore();
+    const savedSelection = this.playerProfile.getData().lastSelection;
+    this.currentWorldId = savedSelection.worldId;
+    this.currentStageNumber = Math.min(
+      savedSelection.stage,
+      this.worldManager.getUnlockedStage(this.currentWorldId)
+    );
+    this.currentStageConfig = this.worldManager.getStage(this.currentWorldId, this.currentStageNumber);
+    this.hangarSide = 'A';
+    this.hangarUI = new HangarUI({
+      assetLoader: this.assetLoader,
+      onSelectStage: (stageNumber) => {
+        this.currentStageNumber = stageNumber;
+        this.currentStageConfig = this.worldManager.getStage(this.currentWorldId, stageNumber);
+        this.playerProfile.setLastSelection(this.currentWorldId, stageNumber, this.hangarSide);
+        this.refreshHangar();
+      },
+      onSelectSide: (side) => this.selectHangarSide(side),
+      onOpenShip: () => {
+        this.pendingNavTarget = 'HANGAR';
+        this.openShipSelect();
+      },
+      onOpenShop: () => this.openShop(),
+      onOpenHelp: () => {
+        this.state = 'INSTRUCTIONS';
+        this.ui.showScreen('instructions');
+      },
+      onLaunch: () => this.startStage(this.currentStageNumber, this.currentWorldId, { devSession: false })
+    });
 
     // Inicialização do Dev Mode (Apenas no ambiente local de desenvolvimento)
     if (import.meta.env.DEV) {
@@ -123,6 +151,7 @@ export class Game {
     this.shakeIntensity = 0;
 
     this.initUIEvents();
+    this.openHangar();
   }
 
   initUIEvents() {
@@ -141,30 +170,15 @@ export class Game {
       });
     }
 
-    // Menu Principal -> Vai para a Seleção de Nave
-    document.getElementById('btn-play').addEventListener('click', () => {
-      this.pendingNavTarget = 'PLAY';
-      this.openShipSelect();
-    });
-
-    document.getElementById('btn-stage-select').addEventListener('click', () => {
-      this.pendingNavTarget = 'STAGE_SELECT';
-      this.openShipSelect();
-    });
-
-    document.getElementById('btn-how-to-play').addEventListener('click', () => {
-      this.ui.showScreen('instructions');
-    });
-
     document.getElementById('btn-back-menu').addEventListener('click', () => {
-      this.state = 'MENU';
-      this.audio.playMusic('menu');
-      this.ui.showScreen('menu');
+      this.openHangar();
     });
+
+    document.getElementById('btn-shop-back')?.addEventListener('click', () => this.openHangar());
 
     // Tela de Seleção de Fases -> Volta para Seleção de Nave
     document.getElementById('btn-stageselect-back').addEventListener('click', () => {
-      this.openShipSelect();
+      this.openHangar();
     });
 
     // Tela de Game Over
@@ -173,13 +187,11 @@ export class Game {
     });
 
     document.getElementById('btn-gameover-stageselect').addEventListener('click', () => {
-      this.openStageSelect(this.currentWorldId);
+      this.openHangar();
     });
 
     document.getElementById('btn-gameover-menu').addEventListener('click', () => {
-      this.state = 'MENU';
-      this.audio.playMusic('menu');
-      this.ui.showScreen('menu');
+      this.openHangar();
     });
 
     // Tela de Fase Concluída (Stage Clear)
@@ -188,28 +200,25 @@ export class Game {
       if (this.currentStageNumber < stages.length) {
         this.startStage(this.currentStageNumber + 1, this.currentWorldId);
       } else {
-        this.openStageSelect(this.currentWorldId);
+        this.openHangar();
       }
     });
 
     document.getElementById('btn-stageclear-select').addEventListener('click', () => {
-      this.openStageSelect(this.currentWorldId);
+      this.openHangar();
     });
 
     document.getElementById('btn-stageclear-menu').addEventListener('click', () => {
-      this.state = 'MENU';
-      this.audio.playMusic('menu');
-      this.ui.showScreen('menu');
+      this.openHangar();
     });
 
     // Tela de Vitória do Mundo 1
     document.getElementById('btn-next-world').addEventListener('click', () => {
-      // Por enquanto reinicia o Mundo 1 até a chegada do Mundo 2
-      this.startStage(1, this.currentWorldId);
+      this.openHangar();
     });
 
     document.getElementById('btn-victory-stageselect').addEventListener('click', () => {
-      this.openStageSelect(this.currentWorldId);
+      this.openHangar();
     });
 
     document.getElementById('btn-victory-restart').addEventListener('click', () => {
@@ -217,9 +226,7 @@ export class Game {
     });
 
     document.getElementById('btn-victory-menu').addEventListener('click', () => {
-      this.state = 'MENU';
-      this.audio.playMusic('menu');
-      this.ui.showScreen('menu');
+      this.openHangar();
     });
 
     // Teclado Global para Navegação entre Telas de Menu
@@ -228,10 +235,62 @@ export class Game {
         this.shipSelectionUI.handleKeyDown(e.key);
       } else if (this.state === 'STAGE_SELECT') {
         if (e.key === 'Escape') {
-          this.openShipSelect();
+          this.openHangar();
+        }
+      } else if (this.state === 'HANGAR') {
+        const unlocked = this.worldManager.getUnlockedStage(this.currentWorldId);
+        if (e.key === 'ArrowLeft' && this.currentStageNumber > 1) {
+          this.currentStageNumber -= 1;
+          this.refreshHangar();
+        } else if (e.key === 'ArrowRight' && this.currentStageNumber < unlocked) {
+          this.currentStageNumber += 1;
+          this.refreshHangar();
+        } else if (e.key === 'Enter') {
+          this.startStage(this.currentStageNumber, this.currentWorldId, { devSession: false });
         }
       }
     });
+  }
+
+  openHangar() {
+    this.shipSelectionUI.close();
+    this.state = 'HANGAR';
+    this.audio.playMusic('menu');
+    this.ui.showScreen('menu');
+    this.refreshHangar();
+  }
+
+  refreshHangar() {
+    const world = this.worldManager.getWorld(this.currentWorldId);
+    const stages = this.worldManager.getWorldStages(this.currentWorldId);
+    const unlockedStage = this.worldManager.getUnlockedStage(this.currentWorldId);
+    this.currentStageNumber = Math.min(Math.max(1, this.currentStageNumber), unlockedStage);
+    this.currentStageConfig = this.worldManager.getStage(this.currentWorldId, this.currentStageNumber);
+    this.hangarUI.render({
+      world,
+      stages,
+      unlockedStage,
+      selectedStage: this.currentStageNumber,
+      side: this.hangarSide,
+      ship: this.selectedShip,
+      profile: this.playerProfile.getData()
+    });
+  }
+
+  selectHangarSide(side) {
+    if (side === 'B') {
+      const worldProgress = this.playerProfile.getWorldProgress(this.currentWorldId);
+      if (!worldProgress.sideBUnlocked) return;
+    }
+    this.hangarSide = side === 'B' ? 'B' : 'A';
+    this.refreshHangar();
+  }
+
+  openShop() {
+    this.state = 'SHOP';
+    const shopVp = document.getElementById('shop-vp');
+    if (shopVp) shopVp.textContent = `${String(this.playerProfile.getData().currency).padStart(4, '0')} VP`;
+    this.ui.showScreen('shop');
   }
 
   openShipSelect() {
@@ -255,7 +314,7 @@ export class Game {
       unlocked,
       this.currentStageNumber,
       (selectedStageNum) => {
-        this.startStage(selectedStageNum, this.currentWorldId);
+        this.startStage(selectedStageNum, this.currentWorldId, { devSession: false });
       },
       world ? world.name : null
     );
@@ -274,19 +333,34 @@ export class Game {
     this.player.power = infiniteOverdrive ? 5 : Math.max(1, Math.min(5, powerLevel));
 
     // Inicia diretamente a fase especificada
-    this.startStage(stageNumber, worldId);
+    this.startStage(stageNumber, worldId, { devSession: true });
   }
 
-  startStage(stageNumber, worldId = this.currentWorldId || 1) {
+  startStage(stageNumber, worldId = this.currentWorldId || 1, { devSession = this.isDevSession } = {}) {
+    const wasDevSession = this.isDevSession;
+    this.isDevSession = !!devSession;
+
+    if (wasDevSession && !this.isDevSession) {
+      this.score = 0;
+      this.highScore = this.playerProfile.getHighScore();
+    }
+
     this.currentWorldId = worldId;
     this.currentStageNumber = stageNumber;
     this.currentStageConfig = this.worldManager.getStage(worldId, stageNumber);
 
+    if (!this.isDevSession) {
+      this.player.isInvincibleDev = false;
+      this.player.infiniteOverdriveDev = false;
+      this.playerProfile.setSelectedShip(this.selectedShip.id);
+      this.playerProfile.setLastSelection(worldId, stageNumber, 'A');
+    }
+
     // Inicia música da fase
-    this.audio.playMusic('gameplay');
+    this.audio.playMusic(this.currentStageConfig.music || this.currentStageConfig.biome || 'forest');
 
     // Ajusta o bioma no Parallax
-    this.background.setBiome(this.currentStageConfig.biome);
+    this.background.startCourse(this.currentStageConfig.biome);
 
     this.state = 'PLAYING';
     this.wave = 1;
@@ -354,6 +428,7 @@ export class Game {
   }
 
   update(dt) {
+    this.input.setGameplayActive(this.state === 'PLAYING');
     this.background.update(dt);
     this.particleSystem.update(dt);
 
@@ -378,6 +453,7 @@ export class Game {
 
     // 1. Atualização do Jogador
     this.player.update(dt, this.input, this.bullets, this.particleSystem, this.enemies, this.boss || this.activeElite, this.audio);
+    this.input.updateSkillControls(this.player.skills);
 
     // 2. Atualização dos Projéteis
     for (let i = this.bullets.length - 1; i >= 0; i--) {
@@ -507,6 +583,7 @@ export class Game {
     };
 
     this.audio.playBossWarning();
+    this.background.setPhase('boss');
     this.triggerScreenShake(isFinal ? 2.0 : 1.4, isFinal ? 6 : 4);
     this.particleSystem.spawnFloatingText(this.width / 2, this.height / 2 - 20, 'WARNING!', '#ff3838', '14px');
     this.particleSystem.spawnFloatingText(this.width / 2, this.height / 2 + 10, `${this.bossWarningData.bossName} APPROACHING`, '#ffea00', '10px');
@@ -708,7 +785,9 @@ export class Game {
     const stages = this.worldManager.getWorldStages(this.currentWorldId);
     if (this.currentStageNumber < stages.length) {
       const nextStage = this.currentStageNumber + 1;
-      this.worldManager.unlockStage(this.currentWorldId, nextStage);
+      if (!this.isDevSession) {
+        this.worldManager.unlockStage(this.currentWorldId, nextStage);
+      }
       this.triggerStageClear();
     } else {
       this.triggerVictory();
@@ -716,6 +795,7 @@ export class Game {
   }
 
   triggerStageClear() {
+    this.persistRunHighScore();
     this.state = 'STAGE_CLEAR';
     this.audio.playVictory();
     this.ui.updateStageClearStats(this.currentStageConfig, this.score, this.highScore);
@@ -725,6 +805,7 @@ export class Game {
   }
 
   triggerVictory() {
+    this.persistRunHighScore();
     this.state = 'VICTORY';
     this.audio.playVictory();
     this.ui.updateVictoryStats(this.score, this.highScore);
@@ -734,6 +815,7 @@ export class Game {
   }
 
   triggerGameOver() {
+    this.persistRunHighScore();
     this.state = 'GAMEOVER';
     this.audio.playGameOver();
     this.triggerScreenShake(0.8, 8);
@@ -742,6 +824,12 @@ export class Game {
     setTimeout(() => {
       this.ui.showScreen('gameover');
     }, 1000);
+  }
+
+  persistRunHighScore() {
+    if (!this.isDevSession) {
+      this.playerProfile.updateHighScore(this.highScore);
+    }
   }
 
   render() {

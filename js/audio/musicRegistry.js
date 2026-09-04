@@ -1,0 +1,62 @@
+// Temas originais escritos como sequências de semitons MIDI. Nenhuma melodia
+// é derivada de outra obra; as referências servem apenas para energia e textura.
+const T = (bpm, bass, lead, options = {}) => ({ bpm, bass, lead, ...options });
+
+export const MUSIC_TRACKS = {
+  menu: T(92,
+    [38,null,38,null,43,null,41,null,38,null,45,null,43,null,36,null],
+    [62,null,null,65,null,null,69,null,67,null,65,null,62,null,null,null],
+    { wave:'triangle', leadWave:'sine', drums:false }),
+  forest: T(118,
+    [38,38,45,38,41,41,48,41,36,36,43,36,38,45,43,41],
+    [74,null,77,81,79,null,77,74,72,null,74,77,81,79,77,null],
+    { wave:'triangle', leadWave:'square', color:'#6ee7a8' }),
+  road: T(132,
+    [40,40,47,40,45,45,52,47,40,40,47,52,50,47,45,43],
+    [76,79,83,null,81,79,76,null,71,76,79,83,86,null,83,81],
+    { wave:'square', leadWave:'square', octavePulse:true }),
+  mountain: T(106,
+    [33,null,40,40,36,null,43,43,33,null,45,43,40,null,36,null],
+    [69,null,72,null,76,74,72,null,67,null,69,72,76,null,79,null],
+    { wave:'triangle', leadWave:'sawtooth', halfTime:true }),
+  dam: T(124,
+    [35,42,35,42,38,45,38,45,33,40,33,40,35,42,40,38],
+    [71,null,78,76,74,null,71,69,66,null,69,71,74,78,76,null],
+    { wave:'triangle', leadWave:'square' }),
+  city: T(136,
+    [36,36,43,48,39,39,46,51,41,41,48,53,39,46,43,41],
+    [72,75,79,84,82,79,75,null,77,80,84,87,84,82,80,75],
+    { wave:'sawtooth', leadWave:'square', octavePulse:true }),
+  ruins: T(110,
+    [32,null,32,39,35,null,35,42,30,null,37,37,32,39,35,null],
+    [68,null,71,70,68,null,65,null,63,null,68,71,75,73,70,null],
+    { wave:'sawtooth', leadWave:'triangle', halfTime:true }),
+  military: T(140,
+    [38,38,38,45,41,41,48,45,38,45,50,45,41,48,45,43],
+    [74,74,77,81,79,77,74,69,74,77,81,86,84,81,79,77],
+    { wave:'square', leadWave:'sawtooth', octavePulse:true }),
+  alien_complex: T(126,
+    [31,38,34,41,31,43,38,34,29,36,32,39,31,38,43,41],
+    [67,70,73,78,76,73,70,66,68,71,75,80,78,75,71,70],
+    { wave:'sawtooth', leadWave:'square' }),
+  alien_base: T(134,
+    [29,36,41,36,32,39,44,39,27,34,39,46,29,36,41,44],
+    [65,72,77,75,72,68,70,75,63,70,75,80,77,75,72,68],
+    { wave:'square', leadWave:'sawtooth', octavePulse:true }),
+  alien_fortress: T(142,
+    [26,33,38,45,28,35,40,47,29,36,41,48,31,38,43,50],
+    [62,69,74,81,79,74,69,67,65,72,77,84,82,77,74,69],
+    { wave:'sawtooth', leadWave:'square', octavePulse:true }),
+  boss: T(152,
+    [31,31,38,34,31,43,38,34,29,29,36,41,31,38,43,46],
+    [67,70,73,78,76,73,82,78,65,68,72,77,80,77,84,82],
+    { wave:'sawtooth', leadWave:'square', octavePulse:true }),
+  terra_breaker: T(164,
+    [26,26,33,38,29,29,36,41,31,31,38,43,33,40,45,48],
+    [62,65,69,74,72,77,81,86,65,68,72,77,75,80,84,89],
+    { wave:'sawtooth', leadWave:'sawtooth', octavePulse:true })
+};
+
+export function getMusicTrack(name) {
+  return MUSIC_TRACKS[name] || MUSIC_TRACKS.forest;
+}

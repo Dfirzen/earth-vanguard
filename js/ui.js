@@ -18,6 +18,7 @@ export class UIManager {
     this.screenShipSelect = document.getElementById('screen-ship-select');
     this.screenStageSelect = document.getElementById('screen-stage-select');
     this.screenInstructions = document.getElementById('screen-instructions');
+    this.screenShop = document.getElementById('screen-shop');
     this.screenGameOver = document.getElementById('screen-gameover');
     this.screenStageClear = document.getElementById('screen-stage-clear');
     this.screenVictory = document.getElementById('screen-victory');
@@ -43,6 +44,7 @@ export class UIManager {
     if (this.screenShipSelect) this.screenShipSelect.classList.add('hidden');
     if (this.screenStageSelect) this.screenStageSelect.classList.add('hidden');
     this.screenInstructions.classList.add('hidden');
+    if (this.screenShop) this.screenShop.classList.add('hidden');
     this.screenGameOver.classList.add('hidden');
     if (this.screenStageClear) this.screenStageClear.classList.add('hidden');
     this.screenVictory.classList.add('hidden');
@@ -51,6 +53,7 @@ export class UIManager {
     if (screenName === 'ship_select' && this.screenShipSelect) this.screenShipSelect.classList.remove('hidden');
     if (screenName === 'stage_select' && this.screenStageSelect) this.screenStageSelect.classList.remove('hidden');
     if (screenName === 'instructions') this.screenInstructions.classList.remove('hidden');
+    if (screenName === 'shop' && this.screenShop) this.screenShop.classList.remove('hidden');
     if (screenName === 'gameover') this.screenGameOver.classList.remove('hidden');
     if (screenName === 'stage_clear' && this.screenStageClear) this.screenStageClear.classList.remove('hidden');
     if (screenName === 'victory') this.screenVictory.classList.remove('hidden');
@@ -332,6 +335,7 @@ export class UIManager {
   }
 
   renderSkillCards(ctx, player) {
+    if (window.matchMedia('(hover: none), (pointer: coarse), (max-width: 600px)').matches) return;
     const cardW = 44;
     const cardH = 34;
     const startY = this.canvas.height - 44;

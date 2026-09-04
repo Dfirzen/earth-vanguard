@@ -31,6 +31,7 @@ body {
   color: #ffffff;
   font-family: var(--font-tech);
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -45,6 +46,7 @@ body {
   align-items: center;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   max-width: 100%;
   max-height: 100%;
 }
@@ -74,6 +76,59 @@ body {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   cursor: crosshair;
+  touch-action: none;
+}
+
+.touch-skill-controls {
+  display: none;
+  position: absolute;
+  right: max(8px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  width: 126px;
+  height: 108px;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.touch-skill-btn {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: rgba(5, 10, 24, 0.76);
+  color: #fff;
+  font: 5px var(--font-pixel);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  box-shadow: 0 0 12px color-mix(in srgb, currentColor 45%, transparent);
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.touch-skill-key { font-size: 10px; }
+.touch-skill-q { color: #00f0ff; left: 0; bottom: 0; }
+.touch-skill-w { color: #00ff88; left: 38px; top: 0; }
+.touch-skill-e { color: #ff4b5c; right: 0; bottom: 0; }
+.touch-skill-btn.pressed { transform: scale(0.9); background: currentColor; color: #07101b; }
+.touch-skill-btn.cooldown { opacity: 0.48; filter: saturate(0.35); }
+
+@media (hover: none), (pointer: coarse), (max-width: 600px) {
+  #arcade-cabinet.gameplay-active .touch-skill-controls { display: block; }
+  #arcade-cabinet.gameplay-active .scanlines-overlay { opacity: 0.06; }
+  #arcade-cabinet.gameplay-active .crt-vignette { box-shadow: inset 0 0 34px rgba(0, 0, 0, 0.5); }
+}
+
+#arcade-cabinet.gameplay-active .scanlines-overlay {
+  opacity: 0.06;
+}
+
+@media (max-height: 680px) and (hover: none), (max-height: 680px) and (max-width: 600px) {
+  .touch-skill-controls { transform: scale(0.88); transform-origin: right bottom; }
 }
 
 /* Efeito sutil CRT / Scanlines */
@@ -641,6 +696,248 @@ body {
   color: #8fa3c7;
   box-shadow: none;
   transform: none !important;
+}
+
+/* Hangar de Comando */
+.hangar-screen {
+  justify-content: flex-start;
+  padding: 14px 14px 12px;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(3, 10, 24, 0.94), rgba(4, 7, 18, 0.97)),
+    radial-gradient(circle at 50% 30%, rgba(0, 240, 255, 0.18), transparent 48%);
+}
+
+.hangar-screen::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.18;
+  background-image:
+    linear-gradient(rgba(0, 240, 255, 0.16) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.12) 1px, transparent 1px);
+  background-size: 28px 28px;
+  transform: perspective(180px) rotateX(56deg) scale(1.8) translateY(30%);
+  transform-origin: bottom center;
+}
+
+.hangar-backdrop { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.hangar-orbit { position: absolute; left: 50%; border: 1px solid rgba(0, 240, 255, 0.14); border-radius: 50%; transform: translateX(-50%); }
+.orbit-one { width: 270px; height: 120px; top: 178px; }
+.orbit-two { width: 330px; height: 160px; top: 156px; border-color: rgba(255, 0, 119, 0.1); }
+.hangar-beacon { position: absolute; left: 50%; top: 128px; width: 1px; height: 205px; background: linear-gradient(transparent, rgba(0, 240, 255, 0.6), transparent); box-shadow: 0 0 12px #00f0ff; }
+
+.hangar-topbar,
+.hangar-world-panel,
+.hangar-ship-bay,
+.hangar-mission-panel,
+.hangar-actions { position: relative; z-index: 1; width: 100%; }
+
+.hangar-topbar { display: flex; justify-content: space-between; align-items: center; min-height: 42px; text-align: left; }
+.hangar-brand { display: flex; flex-direction: column; gap: 3px; }
+.hangar-brand-kicker { color: #6e829e; font: 5px var(--font-pixel); letter-spacing: 0.8px; }
+.hangar-brand strong { color: #eafcff; font: 9px var(--font-pixel); text-shadow: 0 0 10px rgba(0, 240, 255, 0.55); }
+.hangar-top-actions { display: flex; align-items: center; gap: 7px; margin-right: 34px; }
+.hangar-icon-btn { width: 28px; height: 28px; border: 1px solid rgba(0, 240, 255, 0.45); border-radius: 4px; background: rgba(5, 18, 35, 0.85); color: #00f0ff; font: 11px var(--font-pixel); cursor: pointer; }
+.hangar-currency { height: 28px; min-width: 73px; padding: 0 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid rgba(255, 183, 3, 0.42); border-radius: 4px; background: rgba(24, 19, 5, 0.76); }
+.hangar-currency span { color: #ffb703; font: 6px var(--font-pixel); }
+.hangar-currency strong { color: #fff3bd; font: 8px var(--font-pixel); }
+
+.hangar-world-panel { min-height: 86px; display: grid; grid-template-columns: 34px 1fr 34px; align-items: center; margin-top: 3px; }
+.hangar-world-copy { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.hangar-world-copy > span { color: #00f0ff; font: 6px var(--font-pixel); letter-spacing: 2px; }
+.hangar-world-copy h1 { color: white; font: 18px var(--font-pixel); letter-spacing: 2px; text-shadow: 0 0 16px rgba(0, 240, 255, 0.5); }
+.hangar-nav-arrow { width: 30px; height: 42px; border: 1px solid rgba(0, 240, 255, 0.25); background: rgba(4, 14, 30, 0.7); color: #00f0ff; font: 26px var(--font-tech); cursor: pointer; }
+.hangar-nav-arrow:disabled { opacity: 0.24; cursor: default; }
+.hangar-side-switch { display: flex; padding: 2px; border: 1px solid rgba(93, 118, 150, 0.25); border-radius: 3px; background: rgba(0, 0, 0, 0.35); }
+.hangar-side-switch button { min-width: 66px; padding: 5px 7px; border: 0; color: #60738c; background: transparent; font: 6px var(--font-pixel); cursor: pointer; }
+.hangar-side-switch button.active { color: #04111d; background: #00f0ff; box-shadow: 0 0 9px rgba(0, 240, 255, 0.55); }
+.hangar-side-switch button.locked { color: #526078; cursor: not-allowed; }
+
+.hangar-ship-bay { height: 181px; display: flex; flex-direction: column; align-items: center; justify-content: center; margin-top: 1px; }
+.hangar-ship-bay::before { content: ''; position: absolute; width: 212px; height: 100px; top: 34px; border: 1px solid rgba(0, 240, 255, 0.2); border-radius: 50%; background: radial-gradient(ellipse, rgba(0, 240, 255, 0.1), transparent 65%); box-shadow: inset 0 -10px 30px rgba(0, 240, 255, 0.05); }
+.hangar-ship-status { position: absolute; top: 4px; color: #7f96b2; font: 5px var(--font-pixel); letter-spacing: 1px; }
+.hangar-ship-status span { display: inline-block; width: 5px; height: 5px; margin-right: 5px; border-radius: 50%; background: #36ff9b; box-shadow: 0 0 7px #36ff9b; }
+#hangar-ship-canvas { position: relative; z-index: 1; width: 150px; height: 112px; image-rendering: pixelated; }
+.hangar-ship-identity { display: flex; flex-direction: column; gap: 3px; margin-top: -4px; }
+.hangar-ship-identity strong { color: #fff; font: 10px var(--font-pixel); }
+.hangar-ship-identity span { color: #7f96b2; font: 8px var(--font-tech); text-transform: uppercase; letter-spacing: 1px; }
+
+.hangar-mission-panel { padding: 9px; border: 1px solid rgba(0, 240, 255, 0.22); background: linear-gradient(135deg, rgba(8, 19, 38, 0.92), rgba(10, 11, 28, 0.9)); box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.35); }
+.hangar-section-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.hangar-section-label span { color: #a7bad2; font: 6px var(--font-pixel); }
+.hangar-section-label small { color: #50647e; font: 5px var(--font-pixel); }
+.hangar-stage-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
+.hangar-stage-btn { aspect-ratio: 1; min-width: 0; border: 1px solid rgba(102, 129, 159, 0.3); border-radius: 2px; background: rgba(4, 10, 23, 0.85); color: #6e829c; font: 6px var(--font-pixel); cursor: pointer; }
+.hangar-stage-btn:hover:not(:disabled), .hangar-stage-btn:focus-visible { border-color: #00f0ff; color: #dfffff; }
+.hangar-stage-btn.selected { color: #04111d; border-color: #9cffff; background: #00f0ff; box-shadow: 0 0 10px rgba(0, 240, 255, 0.5); }
+.hangar-stage-btn.locked { color: #344156; opacity: 0.58; cursor: not-allowed; }
+.hangar-stage-btn.boss:not(.selected) { border-color: rgba(255, 0, 119, 0.4); }
+.hangar-mission-data { display: flex; justify-content: space-between; align-items: flex-end; min-height: 55px; padding-top: 9px; text-align: left; }
+.hangar-mission-data > div { display: flex; flex-direction: column; gap: 3px; }
+.hangar-mission-data span { color: #00f0ff; font: 5px var(--font-pixel); }
+.hangar-mission-data strong { max-width: 190px; overflow: hidden; color: white; font: 9px var(--font-pixel); line-height: 1.25; white-space: nowrap; text-overflow: ellipsis; }
+.hangar-mission-data small { color: #7186a0; font: 6px var(--font-tech); text-transform: uppercase; }
+.hangar-rating { align-items: flex-end; }
+.hangar-rating #hangar-stars { color: #ffb703; font: 11px var(--font-tech); letter-spacing: 1px; text-shadow: 0 0 8px rgba(255, 183, 3, 0.35); }
+.hangar-rating #hangar-highscore { font-size: 5px; }
+
+.hangar-actions { display: grid; grid-template-columns: 0.82fr 0.82fr 1.5fr; gap: 6px; margin-top: 9px; }
+.hangar-action { min-height: 47px; border: 1px solid rgba(0, 240, 255, 0.35); border-radius: 3px; background: rgba(7, 17, 34, 0.94); color: #d8faff; display: flex; align-items: center; justify-content: center; gap: 7px; font: 7px var(--font-pixel); cursor: pointer; }
+.hangar-action span { color: #00f0ff; font-size: 10px; }
+.hangar-action.launch { color: #04111d; border-color: #85ffff; background: linear-gradient(135deg, #00cfe0, #54fbff); box-shadow: 0 0 18px rgba(0, 240, 255, 0.3); }
+.hangar-action.launch span { color: #04111d; }
+.hangar-action:hover, .hangar-icon-btn:hover { filter: brightness(1.25); transform: translateY(-1px); }
+
+.shop-placeholder-card { align-items: center; text-align: center; }
+.shop-placeholder-icon { color: #ffb703; font-size: 42px; line-height: 1; text-shadow: 0 0 16px rgba(255, 183, 3, 0.55); }
+.shop-placeholder-copy { margin: 10px 0 14px; color: #9eb0c6; font-size: 12px; line-height: 1.45; }
+.shop-placeholder-vp { width: 100%; display: flex; justify-content: space-between; margin-bottom: 15px; padding: 10px; border: 1px solid rgba(255, 183, 3, 0.28); background: rgba(255, 183, 3, 0.06); }
+.shop-placeholder-vp span { color: #7f90a6; font: 6px var(--font-pixel); }
+.shop-placeholder-vp strong { color: #ffcf4a; font: 7px var(--font-pixel); }
+
+@media (max-height: 620px) {
+  .hangar-screen { padding-top: 9px; }
+  .hangar-world-panel { min-height: 75px; }
+  .hangar-ship-bay { height: 160px; }
+  .hangar-actions { margin-top: 6px; }
+  .hangar-action { min-height: 42px; }
+}
+
+/* Hangar v2 — mapa de missões e diorama */
+.hangar-screen {
+  top: 50%;
+  left: 50%;
+  width: 360px;
+  height: 640px;
+  padding: 10px 10px 8px;
+  background: #087f98;
+  transform: translate(-50%, -50%) scale(var(--hangar-scale, 1));
+  transform-origin: center;
+}
+
+.hangar-screen::before {
+  opacity: 0.08;
+  transform: none;
+  background-size: 24px 24px;
+}
+
+.hangar-screen .hangar-backdrop { opacity: 0.28; }
+.hangar-screen .hangar-orbit { display: none; }
+.hangar-screen .hangar-beacon { top: 88px; height: 430px; opacity: 0.35; }
+
+.hangar-topbar {
+  min-height: 34px;
+  padding: 0 35px 0 3px;
+}
+
+.hangar-currency {
+  min-width: 72px;
+  height: 29px;
+  padding: 0 7px;
+  border: 0;
+  background: rgba(0, 75, 99, 0.52);
+  box-shadow: 3px 3px 0 rgba(0, 49, 68, 0.42);
+}
+
+.hangar-currency .hangar-coin {
+  width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+  color: #9a6500;
+  background: #ffd11a;
+  border: 2px solid #ffef6b;
+  font-size: 7px;
+  box-shadow: 2px 2px 0 #b16c00;
+}
+
+.hangar-currency strong { color: white; font-size: 8px; }
+.hangar-currency small { color: rgba(255,255,255,0.72); font: 5px var(--font-pixel); }
+.hangar-top-actions { gap: 8px; margin-right: 0; }
+.hangar-total-stars { display: flex; align-items: center; gap: 5px; color: white; font: 7px var(--font-pixel); text-shadow: 1px 2px 0 rgba(0,0,0,0.28); }
+.hangar-total-stars span { color: #fff2a2; font: 15px var(--font-tech); }
+.hangar-icon-btn { width: 28px; height: 28px; border: 2px solid white; border-radius: 50%; color: white; background: rgba(0, 75, 99, 0.38); box-shadow: 2px 2px 0 rgba(0,0,0,0.25); }
+
+.hangar-world-panel {
+  min-height: 66px;
+  margin-top: 1px;
+  grid-template-columns: 30px 1fr 30px;
+}
+
+.hangar-world-copy { gap: 2px; }
+.hangar-world-copy > span { color: rgba(255,255,255,0.72); font-size: 5px; }
+.hangar-world-copy h1 { font-size: 17px; text-shadow: 3px 3px 0 rgba(0, 63, 82, 0.48); }
+.hangar-nav-arrow { width: 27px; height: 35px; border: 0; color: white; background: rgba(0, 75, 99, 0.34); box-shadow: 2px 3px 0 rgba(0, 51, 69, 0.3); }
+.hangar-side-switch { border: 0; background: rgba(0, 62, 82, 0.25); }
+.hangar-side-switch button { min-width: 62px; padding: 4px 6px; color: rgba(255,255,255,0.45); }
+.hangar-side-switch button.active { color: white; background: #ec0caa; box-shadow: 2px 2px 0 #8a176f; }
+
+.hangar-mission-panel {
+  padding: 7px 8px 6px;
+  border: 0;
+  border-radius: 3px;
+  background: rgba(0, 92, 117, 0.46);
+  box-shadow: 0 4px 0 rgba(0, 57, 75, 0.34);
+}
+
+.hangar-section-label { margin-bottom: 4px; }
+.hangar-section-label span { color: white; font-size: 5px; }
+.hangar-section-label small { color: rgba(255,255,255,0.6); }
+.hangar-stage-grid { grid-template-columns: repeat(5, 1fr); gap: 4px 7px; }
+.hangar-route-node { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.hangar-route-node::after { content: ''; position: absolute; z-index: -1; top: 18px; left: 62%; width: 92%; border-top: 2px dotted rgba(255,255,255,0.68); }
+.hangar-route-node:nth-child(5)::after, .hangar-route-node:nth-child(10)::after { display: none; }
+.hangar-node-stars { height: 9px; color: #ffd31a; font: 8px var(--font-tech); letter-spacing: -1px; line-height: 8px; text-shadow: 1px 1px 0 #a66b00; }
+.hangar-stage-btn { width: 27px; height: 27px; aspect-ratio: auto; border: 2px solid white; border-radius: 50%; color: white; background: #0784a0; font-size: 5px; box-shadow: 2px 3px 0 rgba(0, 49, 66, 0.38); }
+.hangar-stage-btn.selected { color: white; border-color: white; background: #ef0bad; box-shadow: 0 0 0 3px rgba(255,255,255,0.24), 2px 3px 0 #83106b; animation: hangar-node-pulse 1.6s ease-in-out infinite; }
+.hangar-stage-btn.locked { color: rgba(255,255,255,0.38); border-color: rgba(255,255,255,0.5); background: rgba(0,80,105,0.42); }
+.hangar-stage-btn.boss:not(.selected) { border-color: #ffd31a; }
+@keyframes hangar-node-pulse { 50% { transform: translateY(-2px); box-shadow: 0 0 0 5px rgba(255,255,255,0.14), 2px 5px 0 #83106b; } }
+
+.hangar-mission-data { min-height: 34px; padding-top: 4px; align-items: center; }
+.hangar-mission-data strong { font-size: 8px; color: #ff3bd4; text-shadow: 2px 2px 0 rgba(74,0,63,0.35); }
+.hangar-mission-data small { color: rgba(255,255,255,0.68); font-size: 5px; }
+.hangar-rating #hangar-stars { color: #ffd31a; font-size: 10px; }
+
+.hangar-diorama {
+  position: relative;
+  z-index: 1;
+  width: calc(100% + 20px);
+  height: 276px;
+  margin: 2px -10px 0;
+  overflow: hidden;
+}
+
+#hangar-diorama-canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.hangar-diorama::after { content: ''; position: absolute; pointer-events: none; inset: auto 0 0; height: 52px; background: linear-gradient(transparent, rgba(0, 65, 82, 0.34)); }
+.diorama-side-action { position: absolute; z-index: 2; bottom: 34px; width: 57px; height: 47px; border: 0; color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; box-shadow: 4px 5px 0 rgba(0, 55, 69, 0.45); }
+.diorama-side-action.left { left: 0; background: #d907c4; }
+.diorama-side-action.right { right: 0; background: #00bf42; }
+.diorama-side-action span { font: 15px var(--font-pixel); }
+.diorama-side-action small { font: 5px var(--font-pixel); }
+.hangar-ship-identity { position: absolute; z-index: 2; left: 50%; bottom: 11px; transform: translateX(-50%); width: 180px; gap: 2px; }
+.hangar-ship-identity strong { font-size: 8px; color: white !important; text-shadow: 2px 2px 0 rgba(0,0,0,0.35) !important; }
+.hangar-ship-identity span { color: rgba(255,255,255,0.75); font-size: 6px; }
+
+.hangar-launch-main { position: relative; z-index: 2; width: 62%; min-height: 48px; margin-top: -4px; border: 0; color: #684000; background: #ffc21c; display: grid; grid-template-columns: 30px 1fr; grid-template-rows: 1fr 1fr; align-items: center; padding: 5px 14px; box-shadow: 0 6px 0 #b56800, 0 0 18px rgba(255,194,28,0.25); cursor: pointer; }
+.hangar-launch-main > span { grid-row: 1 / 3; color: white; font: 17px var(--font-pixel); text-shadow: 2px 2px 0 #a96300; }
+.hangar-launch-main strong { align-self: end; color: white; font: 8px var(--font-pixel); text-shadow: 2px 2px 0 #a96300; }
+.hangar-launch-main small { align-self: start; color: #8e5900; font: 5px var(--font-pixel); }
+.hangar-launch-main:hover { transform: translateY(-2px); filter: brightness(1.06); }
+
+.hangar-bottom-nav { position: relative; z-index: 2; width: calc(100% + 20px); height: 49px; margin: 10px -10px -8px; display: grid; grid-template-columns: repeat(4, 1fr); background: #3b5065; box-shadow: 0 -3px 0 rgba(255,255,255,0.12); }
+.hangar-bottom-nav button { border: 0; border-right: 1px solid rgba(255,255,255,0.16); color: rgba(255,255,255,0.72); background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; }
+.hangar-bottom-nav button:last-child { border-right: 0; }
+.hangar-bottom-nav button.active { color: white; background: rgba(255,255,255,0.1); }
+.hangar-bottom-nav span { font: 15px var(--font-pixel); }
+.hangar-bottom-nav small { font: 5px var(--font-pixel); }
+
+@media (max-height: 680px) {
+  .hangar-diorama { height: 218px; }
+  .hangar-bottom-nav { margin-top: 8px; }
+  .hangar-world-panel { min-height: 60px; }
 }
 
 @keyframes shakeLocked {

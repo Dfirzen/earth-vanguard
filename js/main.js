@@ -43,7 +43,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     bullet_enemy: 'assets/bullets/plasma_red.png',
     bullet_enemy_heavy: 'assets/bullets/plasma_heavy.png',
     bullet_missile: 'assets/bullets/missile.png',
-    powerup: 'assets/ui/powerup.png'
+    powerup: 'assets/ui/powerup.png',
+    background_forest_25d: 'assets/backgrounds/forest-seamless-bg.png'
   };
 
   // Carrega assets de forma assíncrona sem travar o início
