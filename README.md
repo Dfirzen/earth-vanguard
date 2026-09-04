@@ -50,56 +50,11 @@ Em **Earth Vanguard**, a Terra está sob um ataque alienígena implacável. No c
 
 ---
 
-## 💻 Como Executar Localmente
-
-### Pré-requisitos
-- [Node.js](https://nodejs.org/) (versão LTS recomendada)
-
-### Passo a passo:
-
-1. **Clone o repositório:**
-   ```bash
-   git clone https://github.com/SEU_USUARIO/SEU_REPOSITORIO.git
-   cd SEU_REPOSITORIO
-   ```
-
-2. **Instale as dependências:**
-   ```bash
-   npm install
-   ```
-
-3. **Inicie o servidor de desenvolvimento:**
-   ```bash
-   npm run dev
-   ```
-
-4. **Gerar build de produção otimizado:**
-   ```bash
-   npm run build
-   ```
-
----
-
-## 🌐 Publicação no GitHub Pages
-
-Este repositório já possui configuração automatizada com **GitHub Actions** em `.github/workflows/deploy.yml`.
-
-### Como ativar:
-1. No seu repositório no GitHub, acesse a aba **Settings** > **Pages**.
-2. Em **Build and deployment** > **Source**, selecione **GitHub Actions**.
-3. A cada commit na branch `main` ou `master`, o build e deploy serão feitos automaticamente!
-
----
-
-## 🔒 Segurança e Boas Práticas
-
-- Arquivos executáveis locais (`.bat`, `.cmd`, `.ps1`), caches de build, logs de depuração e potenciais chaves/credenciais estão estritamente isolados no `.gitignore`.
-- O código do jogo opera 100% no lado do cliente (Client-side Canvas), garantindo segurança e máxima performance.
+## 🎮 Jogue e Teste
+Jogue diretamente no navegador: **[https://dfirzen.github.io/earth-vanguard/](https://dfirzen.github.io/earth-vanguard/)**
 
 ---
 
 ## 📄 Licença
 
 Distribuído sob a licença [MIT](LICENSE).
-
-Jogue e teste em: https://dfirzen.github.io/earth-vanguard/
