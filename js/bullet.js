@@ -120,9 +120,29 @@ export class Bullet {
         ctx.fillRect(-this.width / 2, -this.height / 2, this.width, this.height);
       }
     } else if (this.isPlayer) {
-      const sprite = this.spriteKey ? assetLoader.get(this.spriteKey) : assetLoader.get('bullet_player');
+      const resolvedSpriteKey = this.spriteKey || 'bullet_player';
+      const sprite = assetLoader.get(resolvedSpriteKey);
       if (sprite) {
-        ctx.drawImage(sprite, this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
+        const hasVanguardProjectileSheet = resolvedSpriteKey === 'bullet_player'
+          && sprite.width >= 24
+          && sprite.height >= 20;
+        if (hasVanguardProjectileSheet) {
+          const frameIndex = this.getPlayerProjectileFrameIndex();
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(
+            sprite,
+            frameIndex * 8,
+            0,
+            8,
+            20,
+            this.x - this.width / 2,
+            this.y - this.height / 2,
+            this.width,
+            this.height
+          );
+        } else {
+          ctx.drawImage(sprite, this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
+        }
       } else {
         ctx.fillStyle = this.color;
         ctx.fillRect(this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
@@ -132,7 +152,26 @@ export class Bullet {
       const spriteKey = (this.type === 'enemy_heavy' || this.type === 'boss_heavy') ? 'bullet_enemy_heavy' : 'bullet_enemy';
       const sprite = assetLoader.get(spriteKey);
       if (sprite) {
-        ctx.drawImage(sprite, this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
+        const hasCommonEnemySheet = spriteKey === 'bullet_enemy'
+          && sprite.width >= 48
+          && sprite.height >= 12;
+        if (hasCommonEnemySheet) {
+          const frameIndex = this.getEnemyProjectileFrameIndex();
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(
+            sprite,
+            frameIndex * 12,
+            0,
+            12,
+            12,
+            this.x - this.width / 2,
+            this.y - this.height / 2,
+            this.width,
+            this.height
+          );
+        } else {
+          ctx.drawImage(sprite, this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
+        }
       } else {
         ctx.fillStyle = (this.type === 'enemy_heavy' || this.type === 'boss_heavy') ? '#ea580c' : '#ff0055';
         ctx.beginPath();
@@ -142,6 +181,14 @@ export class Bullet {
     }
 
     ctx.restore();
+  }
+
+  getPlayerProjectileFrameIndex() {
+    return Math.floor(this.lifetime * 18) % 3;
+  }
+
+  getEnemyProjectileFrameIndex() {
+    return Math.floor(this.lifetime * 12) % 4;
   }
 
   getBounds() {

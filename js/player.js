@@ -69,6 +69,10 @@ export class Player {
     };
 
     this.thrusterTimer = 0;
+    this.spriteAnimationTime = 0;
+    this.horizontalMotion = 0;
+    this.fireAnimationTimer = 0;
+    this.hitAnimationTimer = 0;
 
     // Flags exclusivas do Dev Mode (Desativadas por padrão no gameplay normal)
     this.isInvincibleDev = false;
@@ -93,8 +97,13 @@ export class Player {
     this.targetX = input.targetX;
     this.targetY = input.targetY;
 
+    const previousX = this.x;
     this.x += (this.targetX - this.x) * Math.min(1, this.lerpSpeed * dt);
     this.y += (this.targetY - this.y) * Math.min(1, this.lerpSpeed * dt);
+    this.horizontalMotion = this.x - previousX;
+    this.spriteAnimationTime += dt;
+    this.fireAnimationTimer = Math.max(0, this.fireAnimationTimer - dt);
+    this.hitAnimationTimer = Math.max(0, this.hitAnimationTimer - dt);
 
     // Garante limites dentro da tela
     const halfW = this.width / 2;
@@ -125,6 +134,7 @@ export class Player {
     
     if (this.shootTimer >= currentInterval) {
       this.shootTimer = 0;
+      this.fireAnimationTimer = 0.055;
       this.fireAutoWeapon(bullets);
       if (audioManager) {
         audioManager.playPlayerShoot();
@@ -298,6 +308,7 @@ export class Player {
 
     this.lives--;
     this.invulnerableTimer = this.invulnerableDuration;
+    this.hitAnimationTimer = 0.08;
     particleSystem.spawnExplosion(this.x, this.y, '#ff3838', 14, 120);
     if (audioManager) audioManager.playPlayerHit();
 
@@ -307,6 +318,17 @@ export class Player {
     }
 
     return true;
+  }
+
+  getCombatFrameIndex() {
+    if (this.hitAnimationTimer > 0) return 10;
+
+    const twoFrameCycle = Math.floor(this.spriteAnimationTime * 10) % 2;
+    if (this.horizontalMotion < -0.15) return 6 + twoFrameCycle;
+    if (this.horizontalMotion > 0.15) return 8 + twoFrameCycle;
+    if (this.fireAnimationTimer > 0) return 4 + (Math.floor(this.spriteAnimationTime * 20) % 2);
+
+    return Math.floor(this.spriteAnimationTime * 12) % 4;
   }
 
   render(ctx, assetLoader) {
@@ -326,7 +348,29 @@ export class Player {
     const sprite = assetLoader.get(spriteKey);
 
     if (sprite) {
-      ctx.drawImage(sprite, this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
+      const isVanguardCombatSheet = spriteKey === 'player'
+        && sprite.width >= 32 * 6
+        && sprite.height >= 40 * 2;
+
+      ctx.imageSmoothingEnabled = false;
+      if (isVanguardCombatSheet) {
+        const frameIndex = this.getCombatFrameIndex();
+        const sourceX = (frameIndex % 6) * 32;
+        const sourceY = Math.floor(frameIndex / 6) * 40;
+        ctx.drawImage(
+          sprite,
+          sourceX,
+          sourceY,
+          32,
+          40,
+          this.x - this.width / 2,
+          this.y - this.height / 2,
+          this.width,
+          this.height
+        );
+      } else {
+        ctx.drawImage(sprite, this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
+      }
     } else {
       ctx.fillStyle = this.isOverdrive() ? '#ffb703' : (this.shipConfig?.color || '#00f0ff');
       ctx.fillRect(this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
@@ -366,6 +410,10 @@ export class Player {
     this.power = this.infiniteOverdriveDev ? 5 : 1;
     this.invulnerableTimer = 0;
     this.shootTimer = 0;
+    this.spriteAnimationTime = 0;
+    this.horizontalMotion = 0;
+    this.fireAnimationTimer = 0;
+    this.hitAnimationTimer = 0;
     this.skills.q.cooldown = 0;
     this.skills.w.cooldown = 0;
     this.skills.w.activeTimer = 0;

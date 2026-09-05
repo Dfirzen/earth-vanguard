@@ -876,7 +876,7 @@ export class Game {
     }
 
     // 8. Partículas e Efeitos Visuais
-    this.particleSystem.render(this.ctx);
+    this.particleSystem.render(this.ctx, this.assetLoader);
 
     // 9. HUD de Informações
     if (this.state === 'PLAYING') {

@@ -300,7 +300,7 @@ export class Enemy {
       else if (this.type === 'powerup_carrier') explodeColor = '#ffb703';
 
       const particleCount = (this.type === 'heavy' || this.type === 'powerup_carrier') ? 24 : 16;
-      particleSystem.spawnExplosion(this.x, this.y, explodeColor, particleCount, 150);
+      particleSystem.spawnExplosion(this.x, this.y, explodeColor, particleCount, 150, true);
 
       if (this.type === 'powerup_carrier') {
         particleSystem.spawnPulseRing(this.x, this.y, 180, '#ffb703');
@@ -316,8 +316,11 @@ export class Enemy {
     ctx.save();
 
     const sprite = assetLoader.get(this.spriteKey);
+    const hasCarrierSheet = this.isPowerupCarrier && sprite
+      && sprite.width >= 240 && sprite.height >= 40;
 
-    if (this.hitFlashTimer > 0) {
+    // Os frames de impacto do Carrier já contêm o flash branco-dourado.
+    if (this.hitFlashTimer > 0 && !hasCarrierSheet) {
       ctx.filter = 'brightness(2.2)';
     }
 
@@ -329,13 +332,53 @@ export class Enemy {
     }
 
     if (sprite) {
-      ctx.drawImage(sprite, this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
+      const frameIndex = this.getFlightFrameIndex();
+      const frameWidth = this.type === 'powerup_carrier' ? 40 : this.type === 'fast' ? 24 : 28;
+      const frameHeight = this.type === 'powerup_carrier' ? 40 : 28;
+      const frameCount = this.type === 'powerup_carrier' ? 6 : 4;
+      const hasFlightSheet = frameIndex !== null && sprite.width >= frameWidth * frameCount && sprite.height >= frameHeight;
+
+      if (hasFlightSheet) {
+        const renderWidth = this.type === 'powerup_carrier' ? 32 : this.width;
+        const renderHeight = this.type === 'powerup_carrier' ? 32 : this.height;
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(
+          sprite,
+          frameIndex * frameWidth,
+          0,
+          frameWidth,
+          frameHeight,
+          this.x - renderWidth / 2,
+          this.y - renderHeight / 2,
+          renderWidth,
+          renderHeight
+        );
+      } else {
+        ctx.drawImage(sprite, this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
+      }
     } else {
       ctx.fillStyle = this.isPowerupCarrier ? '#ffb703' : '#e91e63';
       ctx.fillRect(this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
     }
 
     ctx.restore();
+  }
+
+  getFlightFrameIndex() {
+    if (this.type === 'powerup_carrier') {
+      if (this.hitFlashTimer > 0) return this.hitFlashTimer > 0.04 ? 4 : 5;
+      return Math.floor(this.time * 8) % 4;
+    }
+
+    if (this.type !== 'basic' && this.type !== 'fast') return null;
+
+    const telegraphDuration = this.type === 'fast' ? 0.18 : 0.24;
+    if (this.shootTimer > 0 && this.shootTimer <= telegraphDuration) {
+      const progress = 1 - (this.shootTimer / telegraphDuration);
+      return progress < 0.5 ? 2 : 3;
+    }
+
+    return Math.floor(this.time * 8) % 2;
   }
 
   getBounds() {

@@ -21,14 +21,18 @@ window.addEventListener('DOMContentLoaded', async () => {
   // Registro de imagens externas da pasta assets/
   // Se os arquivos existirem, o loader usará as imagens; caso contrário, os sprites procedurais garantem o visual
   const externalAssets = {
-    player: 'assets/player/ship.png',
+    // Spritesheet técnica 6 x 2 construída sobre a Vanguard v2 aprovada.
+    player: 'assets/slice/forest/ships/ship-vanguard-combat-v1.png',
     player_overdrive: 'assets/player/ship_overdrive.png',
-    enemy_basic: 'assets/enemies/enemy_basic.png',
-    enemy_fast: 'assets/enemies/enemy_fast.png',
+    // Spritesheet técnica 4 x 1 construída sobre o Basic aprovado.
+    enemy_basic: 'assets/slice/forest/enemies/enemy-basic-flight-v1.png',
+    // Spritesheet técnica 4 x 1 construída sobre o Fast v2 aprovado.
+    enemy_fast: 'assets/slice/forest/enemies/enemy-fast-flight-v1.png',
     enemy_shooter: 'assets/enemies/enemy_shooter.png',
     enemy_kamikaze: 'assets/enemies/enemy_kamikaze.png',
     enemy_heavy: 'assets/enemies/enemy_heavy.png',
-    enemy_powerup: 'assets/enemies/enemy_powerup.png',
+    // Spritesheet técnica 6 x 1 construída sobre o Carrier dourado aprovado.
+    enemy_powerup: 'assets/slice/forest/enemies/enemy-carrier-flight-v1.png',
     boss_iron_wolf: 'assets/bosses/iron_wolf.png',
     boss_sparrow_guardian: 'assets/bosses/sparrow_guardian.png',
     boss_mountain_fang: 'assets/bosses/mountain_fang.png',
@@ -39,11 +43,18 @@ window.addEventListener('DOMContentLoaded', async () => {
     boss_xeno_hunter: 'assets/bosses/xeno_hunter.png',
     boss_dread_talon: 'assets/bosses/dread_talon.png',
     boss_terra_breaker: 'assets/bosses/terra_breaker.png',
-    bullet_player: 'assets/bullets/laser_blue.png',
-    bullet_enemy: 'assets/bullets/plasma_red.png',
+    // Projétil primário animado da Vanguard: 3 células de 8 x 20.
+    bullet_player: 'assets/slice/forest/projectiles/projectile-vanguard-primary-v1.png',
+    // Orbe hostil magenta animado: 4 células de 12 x 12.
+    bullet_enemy: 'assets/slice/forest/projectiles/projectile-enemy-common-v1.png',
     bullet_enemy_heavy: 'assets/bullets/plasma_heavy.png',
     bullet_missile: 'assets/bullets/missile.png',
-    powerup: 'assets/ui/powerup.png',
+    // Pickup de POWER animado: 6 células de 24 x 24.
+    powerup: 'assets/slice/forest/pickups/pickup-power-v1.png',
+    // Impacto luminoso comum: 5 células de 24 x 24.
+    fx_hit_light: 'assets/slice/forest/effects/fx-hit-light-v1.png',
+    // Explosão luminosa comum: 7 células de 48 x 48.
+    fx_explosion_light: 'assets/slice/forest/effects/fx-explosion-light-v1.png',
     background_forest_25d: 'assets/backgrounds/forest-seamless-bg.png'
   };
 

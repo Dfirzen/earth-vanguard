@@ -1,0 +1,547 @@
+{
+  "schemaVersion": 1,
+  "manifestId": "earth-vanguard-forest-slice-v1",
+  "status": "specification",
+  "coordinateSpace": {
+    "width": 360,
+    "height": 640,
+    "unit": "logical-pixel",
+    "origin": "top-left",
+    "entityPosition": "anchor"
+  },
+  "defaults": {
+    "spriteFormat": "image/png",
+    "alphaMode": "straight",
+    "spriteFilter": "nearest",
+    "backgroundFilter": "linear",
+    "frameMargin": 0,
+    "frameSpacing": 0
+  },
+  "assets": {
+    "player_source_v1": {
+      "kind": "sourceImage",
+      "status": "approved-for-reduction",
+      "runtime": false,
+      "path": "assets/slice/forest/ships/ship-vanguard-source-v1.png",
+      "dimensions": { "width": 1211, "height": 1299 },
+      "hasAlpha": true,
+      "budgetBytes": 6292356,
+      "sha256": "F2ACEF697CA57EC561FFFBA7B872BBFF8FD76D848A0E9AF4E9B3CF2025D06974"
+    },
+    "player_base_candidate": {
+      "kind": "image",
+      "status": "technical-candidate",
+      "path": "assets/slice/forest/ships/ship-vanguard-base-v1.png",
+      "frame": { "width": 32, "height": 40 },
+      "contentBounds": { "x": 1, "y": 8, "width": 30, "height": 23 },
+      "renderSize": { "width": 32, "height": 36 },
+      "anchor": [0.5, 0.5],
+      "pivotPx": [16, 20],
+      "hasAlpha": true,
+      "filter": "nearest",
+      "budgetBytes": 5120,
+      "sha256": "48C824426B2FDD1FDEA325975F32C103F3BA4030681B8AA45D1A9D360AC0FEA8",
+      "knownIssues": [
+        "A silhueta larga ocupa somente 23 dos 40 pixels verticais; validar proporcao no Canvas antes de animar."
+      ]
+    },
+    "player_source_v2": {
+      "kind": "sourceImage",
+      "status": "approved-for-reduction",
+      "runtime": false,
+      "path": "assets/slice/forest/ships/ship-vanguard-source-v2.png",
+      "dimensions": { "width": 1122, "height": 1402 },
+      "contentBounds": { "x": 37, "y": 153, "width": 1044, "height": 1086 },
+      "hasAlpha": true,
+      "budgetBytes": 6292176,
+      "sha256": "BD7DBE498EDFD923178DF7964805E7EE994BD8A62F65E074C45D673C7E09018D"
+    },
+    "player_base_candidate_v2": {
+      "kind": "image",
+      "status": "prototype-approved",
+      "path": "assets/slice/forest/ships/ship-vanguard-base-v2.png",
+      "frame": { "width": 32, "height": 40 },
+      "contentBounds": { "x": 1, "y": 4, "width": 30, "height": 31 },
+      "renderSize": { "width": 32, "height": 36 },
+      "anchor": [0.5, 0.5],
+      "pivotPx": [16, 20],
+      "hasAlpha": true,
+      "filter": "nearest",
+      "budgetBytes": 5120,
+      "sha256": "64F7A3227409C5212BC18EB966486987D67DE041F71BA2550C901779D75B801B",
+      "notes": [
+        "Substitui a v1 no prototipo: mesma largura util de 30 px e altura aumentada de 23 para 31 px."
+      ]
+    },
+    "enemy_basic_source_v1": {
+      "kind": "sourceImage",
+      "status": "approved-for-reduction",
+      "runtime": false,
+      "path": "assets/slice/forest/enemies/enemy-basic-source-v1.png",
+      "dimensions": { "width": 1254, "height": 1254 },
+      "hasAlpha": true,
+      "budgetBytes": 6290064,
+      "sha256": "73120548D28D114D7440F71A39F8D22933A8662DF02389EAFD103E7E35F4BBAC"
+    },
+    "enemy_basic_base_candidate": {
+      "kind": "image",
+      "status": "technical-candidate",
+      "path": "assets/slice/forest/enemies/enemy-basic-base-v1.png",
+      "frame": { "width": 28, "height": 28 },
+      "contentBounds": { "x": 1, "y": 4, "width": 26, "height": 19 },
+      "renderSize": { "width": 24, "height": 24 },
+      "anchor": [0.5, 0.5],
+      "pivotPx": [14, 14],
+      "hasAlpha": true,
+      "filter": "nearest",
+      "budgetBytes": 3136,
+      "sha256": "456C93BDD120E3300AA69C4C36CC9E1912AD1BB7F26DC067ECB8DD53082CCE0D"
+    },
+    "enemy_fast_source_v2": {
+      "kind": "sourceImage",
+      "status": "approved-for-reduction",
+      "runtime": false,
+      "path": "assets/slice/forest/enemies/enemy-fast-source-v2.png",
+      "dimensions": { "width": 1024, "height": 1536 },
+      "contentBounds": { "x": 339, "y": 192, "width": 348, "height": 1102 },
+      "hasAlpha": true,
+      "budgetBytes": 6291456,
+      "sha256": "E8F5CDC897C64A326878836D78C8466A7EC84785835FC0C9993047FEC11E2061"
+    },
+    "enemy_fast_base_candidate": {
+      "kind": "image",
+      "status": "technical-candidate",
+      "path": "assets/slice/forest/enemies/enemy-fast-base-v2.png",
+      "frame": { "width": 24, "height": 28 },
+      "contentBounds": { "x": 6, "y": 2, "width": 12, "height": 24 },
+      "renderSize": { "width": 20, "height": 24 },
+      "anchor": [0.5, 0.5],
+      "pivotPx": [12, 14],
+      "hasAlpha": true,
+      "filter": "nearest",
+      "budgetBytes": 2688,
+      "sha256": "B953D921E8B5822D382258CF5255D6C4E768683652EA37FBAAC07684657587C1",
+      "notes": [
+        "A largura foi normalizada deterministicamente de 8 para 12 pixels para preservar emissor e barbatanas no render 20 x 24."
+      ]
+    },
+    "enemy_carrier_source_v2": {
+      "kind": "sourceImage",
+      "status": "approved-for-reduction",
+      "runtime": false,
+      "path": "assets/slice/forest/enemies/enemy-carrier-source-v2.png",
+      "dimensions": { "width": 1254, "height": 1254 },
+      "contentBounds": { "x": 81, "y": 215, "width": 1092, "height": 808 },
+      "hasAlpha": true,
+      "budgetBytes": 6290064,
+      "sha256": "F66B06130AA42A8AC88B26148AABD48A5B54157B52FF53D6EDD125F752470A17"
+    },
+    "enemy_carrier_base_candidate": {
+      "kind": "image",
+      "status": "technical-candidate",
+      "path": "assets/slice/forest/enemies/enemy-carrier-base-v1.png",
+      "frame": { "width": 40, "height": 40 },
+      "contentBounds": { "x": 1, "y": 6, "width": 38, "height": 28 },
+      "renderSize": { "width": 28, "height": 28 },
+      "anchor": [0.5, 0.5],
+      "pivotPx": [20, 20],
+      "hasAlpha": true,
+      "filter": "nearest",
+      "budgetBytes": 6400,
+      "sha256": "8C3D4C40EA9B7C03A34EE20CF7F7A553B039F498C895690BA4F9C9D2374C757F",
+      "notes": [
+        "O prototipo atual renderiza o Carrier em 28 x 28; a especificacao final reserva 32 x 32 sem alterar a colisao nesta etapa."
+      ]
+    },
+    "player": {
+      "kind": "spriteSheet",
+      "status": "prototype-approved",
+      "path": "assets/slice/forest/ships/ship-vanguard-combat-v1.png",
+      "frame": { "width": 32, "height": 40 },
+      "grid": { "columns": 6, "rows": 2, "margin": 0, "spacing": 0 },
+      "renderSize": { "width": 32, "height": 40 },
+      "anchor": [0.5, 0.5],
+      "pivotPx": [16, 20],
+      "hurtbox": { "offsetX": -7, "offsetY": -8, "width": 14, "height": 16 },
+      "filter": "nearest",
+      "fallback": { "type": "procedural", "key": "player" },
+      "budgetBytes": 61440,
+      "sha256": "982FB9442396EC43FE3B9DA6925866382C02A02005FBF086DD543092BEAE3996",
+      "generator": "scripts/build-vanguard-combat-sheet.py",
+      "clips": {
+        "idle": { "frames": [0, 1, 2, 3], "fps": 12, "loop": true },
+        "fire": { "frames": [4, 5], "fps": 20, "loop": true, "activationDurationMs": 55 },
+        "bankLeft": { "frames": [6, 7], "fps": 10, "loop": true },
+        "bankRight": { "frames": [8, 9], "fps": 10, "loop": true },
+        "hit": { "frames": [10], "durationMs": 80, "loop": false, "holdLastFrame": false }
+      },
+      "reservedFrames": [11]
+    },
+    "player_overdrive": {
+      "kind": "spriteSheet",
+      "status": "planned",
+      "path": "assets/slice/forest/ships/ship-vanguard-overdrive-v1.png",
+      "frame": { "width": 32, "height": 40 },
+      "grid": { "columns": 4, "rows": 1, "margin": 0, "spacing": 0 },
+      "renderSize": { "width": 32, "height": 40 },
+      "anchor": [0.5, 0.5],
+      "pivotPx": [16, 20],
+      "hurtboxRef": "player",
+      "filter": "nearest",
+      "fallback": { "type": "procedural", "key": "player_overdrive" },
+      "budgetBytes": 20480,
+      "clips": {
+        "overdrive": { "frames": [0, 1, 2, 3], "fps": 14, "loop": true }
+      }
+    },
+    "enemy_basic": {
+      "kind": "spriteSheet",
+      "status": "prototype-approved",
+      "path": "assets/slice/forest/enemies/enemy-basic-flight-v1.png",
+      "frame": { "width": 28, "height": 28 },
+      "grid": { "columns": 4, "rows": 1, "margin": 0, "spacing": 0 },
+      "renderSize": { "width": 24, "height": 24 },
+      "anchor": [0.5, 0.5],
+      "pivotPx": [14, 14],
+      "hurtbox": { "offsetX": -11, "offsetY": -10, "width": 22, "height": 20 },
+      "filter": "nearest",
+      "fallback": { "type": "procedural", "key": "enemy_basic" },
+      "budgetBytes": 12544,
+      "sizeBytes": 1568,
+      "sha256": "7E283B7ADED2380DC56F328E3E790056B0523038AC2827F0B93BAF3AF0BD00C2",
+      "generator": "scripts/build-basic-flight-sheet.py",
+      "clips": {
+        "idle": { "frames": [0, 1], "fps": 8, "loop": true },
+        "telegraph": { "frames": [2, 3], "durationMs": 240, "loop": false, "holdLastFrame": true, "eventFrame": 3 }
+      }
+    },
+    "enemy_fast": {
+      "kind": "spriteSheet",
+      "status": "prototype-approved",
+      "path": "assets/slice/forest/enemies/enemy-fast-flight-v1.png",
+      "frame": { "width": 24, "height": 28 },
+      "grid": { "columns": 4, "rows": 1, "margin": 0, "spacing": 0 },
+      "renderSize": { "width": 20, "height": 24 },
+      "anchor": [0.5, 0.5],
+      "pivotPx": [12, 14],
+      "hurtbox": { "offsetX": -8, "offsetY": -10, "width": 16, "height": 20 },
+      "filter": "nearest",
+      "fallback": { "type": "procedural", "key": "enemy_fast" },
+      "budgetBytes": 10752,
+      "sizeBytes": 1166,
+      "sha256": "FECED116458583EBC7EC677F3AB25C9ED5F2F5702C3C40CAC0EC5C018602E0C4",
+      "generator": "scripts/build-fast-flight-sheet.py",
+      "clips": {
+        "idle": { "frames": [0, 1], "fps": 8, "loop": true },
+        "telegraph": { "frames": [2, 3], "durationMs": 180, "loop": false, "holdLastFrame": true, "eventFrame": 3 }
+      }
+    },
+    "enemy_powerup": {
+      "kind": "spriteSheet",
+      "status": "prototype-approved",
+      "path": "assets/slice/forest/enemies/enemy-carrier-flight-v1.png",
+      "frame": { "width": 40, "height": 40 },
+      "grid": { "columns": 6, "rows": 1, "margin": 0, "spacing": 0 },
+      "renderSize": { "width": 32, "height": 32 },
+      "anchor": [0.5, 0.5],
+      "pivotPx": [20, 20],
+      "hurtbox": { "offsetX": -14, "offsetY": -13, "width": 28, "height": 26 },
+      "filter": "nearest",
+      "fallback": { "type": "procedural", "key": "enemy_powerup" },
+      "budgetBytes": 38400,
+      "sizeBytes": 8432,
+      "sha256": "0E0BBC6ABBB60B1C05310F05DA1DA8D751CE5F2660ED3F8ABDCBAE61A7CF540F",
+      "generator": "scripts/build-carrier-flight-sheet.py",
+      "clips": {
+        "idle": { "frames": [0, 1, 2, 3], "fps": 8, "loop": true },
+        "hit": { "frames": [4, 5], "fps": 25, "durationMs": 80, "loop": false, "holdLastFrame": false }
+      }
+    },
+    "bullet_player": {
+      "kind": "spriteSheet",
+      "status": "prototype-approved",
+      "path": "assets/slice/forest/projectiles/projectile-vanguard-primary-v1.png",
+      "frame": { "width": 8, "height": 20 },
+      "grid": { "columns": 3, "rows": 1, "margin": 0, "spacing": 0 },
+      "renderSize": { "width": 6, "height": 14 },
+      "anchor": [0.5, 0.5],
+      "pivotPx": [4, 10],
+      "hitbox": { "offsetX": -2, "offsetY": -7, "width": 4, "height": 14 },
+      "filter": "nearest",
+      "fallback": { "type": "procedural", "key": "bullet_player" },
+      "budgetBytes": 1920,
+      "sizeBytes": 180,
+      "sha256": "9284D2641F001FE20DC7B78F6CD4D1738C1C43B63ABE6B25629EE41E530D6177",
+      "generator": "scripts/build-vanguard-primary-projectile.py",
+      "clips": {
+        "idle": { "frames": [0, 1, 2], "fps": 18, "loop": true }
+      }
+    },
+    "bullet_enemy": {
+      "kind": "spriteSheet",
+      "status": "prototype-approved",
+      "path": "assets/slice/forest/projectiles/projectile-enemy-common-v1.png",
+      "frame": { "width": 12, "height": 12 },
+      "grid": { "columns": 4, "rows": 1, "margin": 0, "spacing": 0 },
+      "renderSize": { "width": 8, "height": 8 },
+      "anchor": [0.5, 0.5],
+      "pivotPx": [6, 6],
+      "hitbox": { "offsetX": -3, "offsetY": -3, "width": 6, "height": 6 },
+      "filter": "nearest",
+      "fallback": { "type": "procedural", "key": "bullet_enemy" },
+      "budgetBytes": 2304,
+      "sizeBytes": 187,
+      "sha256": "6640EA1C8225ACBE85AC88ADC00AEF13F116D8A0B0F6B7410CE0920BDAC78E06",
+      "generator": "scripts/build-enemy-common-projectile.py",
+      "clips": {
+        "idle": { "frames": [0, 1, 2, 3], "fps": 12, "loop": true }
+      }
+    },
+    "powerup": {
+      "kind": "spriteSheet",
+      "status": "prototype-approved",
+      "path": "assets/slice/forest/pickups/pickup-power-v1.png",
+      "frame": { "width": 24, "height": 24 },
+      "grid": { "columns": 6, "rows": 1, "margin": 0, "spacing": 0 },
+      "renderSize": { "width": 20, "height": 20 },
+      "anchor": [0.5, 0.5],
+      "pivotPx": [12, 12],
+      "hitbox": { "offsetX": -9, "offsetY": -9, "width": 18, "height": 18 },
+      "filter": "nearest",
+      "fallback": { "type": "procedural", "key": "powerup" },
+      "budgetBytes": 13824,
+      "sizeBytes": 460,
+      "sha256": "EDA776AE1B55C2D1EFC67008A92498AB5EF5A915BD654E920B5F5739C6BB37EB",
+      "generator": "scripts/build-powerup-pickup-sheet.py",
+      "clips": {
+        "idle": { "frames": [0, 1, 2, 3, 4, 5], "fps": 10, "loop": true, "pingPong": false }
+      }
+    },
+    "fx_hit_light": {
+      "kind": "spriteSheet",
+      "status": "prototype-approved",
+      "path": "assets/slice/forest/effects/fx-hit-light-v1.png",
+      "frame": { "width": 24, "height": 24 },
+      "grid": { "columns": 5, "rows": 1, "margin": 0, "spacing": 0 },
+      "renderSize": { "width": 24, "height": 24 },
+      "anchor": [0.5, 0.5],
+      "pivotPx": [12, 12],
+      "collision": null,
+      "filter": "nearest",
+      "fallback": { "type": "particlePreset", "key": "hit_sparks" },
+      "budgetBytes": 11520,
+      "sizeBytes": 317,
+      "sha256": "F15BD2090E75318505B56EC49FAB41224DBCF033D7425BE2231FE6BAA4C41CEC",
+      "generator": "scripts/build-hit-light-effect.py",
+      "clips": {
+        "play": { "frames": [0, 1, 2, 3, 4], "fps": 24, "loop": false, "holdLastFrame": false }
+      }
+    },
+    "fx_explosion_light": {
+      "kind": "spriteSheet",
+      "status": "prototype-approved",
+      "path": "assets/slice/forest/effects/fx-explosion-light-v1.png",
+      "frame": { "width": 48, "height": 48 },
+      "grid": { "columns": 7, "rows": 1, "margin": 0, "spacing": 0 },
+      "renderSize": { "width": 40, "height": 40 },
+      "anchor": [0.5, 0.5],
+      "pivotPx": [24, 24],
+      "collision": null,
+      "filter": "nearest",
+      "fallback": { "type": "particlePreset", "key": "explosion_light" },
+      "budgetBytes": 64512,
+      "sizeBytes": 1402,
+      "sha256": "CA2F1764B619D2DBE840927F782A5CE7C43F5744B3E4A08FE937DDC22888E8A2",
+      "generator": "scripts/build-explosion-light-effect.py",
+      "clips": {
+        "play": { "frames": [0, 1, 2, 3, 4, 5, 6], "fps": 22, "loop": false, "holdLastFrame": false }
+      }
+    },
+    "bg_forest_atmosphere": {
+      "kind": "image",
+      "status": "planned",
+      "path": "assets/slice/forest/backgrounds/bg-forest-atmosphere-v1.png",
+      "sourceSize": { "width": 720, "height": 1280 },
+      "renderSize": { "width": 360, "height": 640 },
+      "anchor": [0, 0],
+      "filter": "linear",
+      "scrollFactor": 0,
+      "loop": false,
+      "fallback": { "type": "renderer", "key": "forest_atmosphere" },
+      "budgetBytes": 3686400
+    },
+    "bg_forest_distant": {
+      "kind": "image",
+      "status": "planned",
+      "path": "assets/slice/forest/backgrounds/bg-forest-distant-v1.png",
+      "sourceSize": { "width": 720, "height": 1280 },
+      "renderSize": { "width": 360, "height": 640 },
+      "anchor": [0, 0],
+      "filter": "linear",
+      "scrollFactor": 0.2,
+      "loop": "vertical",
+      "fallback": { "type": "renderer", "key": "forest_distant" },
+      "budgetBytes": 3686400
+    },
+    "bg_forest_terrain_chunks": {
+      "kind": "spriteSheet",
+      "status": "planned",
+      "path": "assets/slice/forest/backgrounds/bg-forest-terrain-chunks-v1.png",
+      "frame": { "width": 720, "height": 768 },
+      "grid": { "columns": 3, "rows": 1, "margin": 0, "spacing": 0 },
+      "renderSize": { "width": 360, "height": 384 },
+      "anchor": [0, 0],
+      "filter": "linear",
+      "scrollFactor": 1,
+      "fallback": { "type": "renderer", "key": "forest_terrain" },
+      "budgetBytes": 6635520,
+      "chunks": [
+        { "frame": 0, "id": "approach", "entryRiverX": 180, "exitRiverX": 180 },
+        { "frame": 1, "id": "main-zone", "entryRiverX": 180, "exitRiverX": 180 },
+        { "frame": 2, "id": "boss-arena", "entryRiverX": 180, "exitRiverX": 72 }
+      ]
+    },
+    "bg_forest_foreground": {
+      "kind": "spriteSheet",
+      "status": "planned",
+      "path": "assets/slice/forest/backgrounds/bg-forest-foreground-v1.png",
+      "frame": { "width": 256, "height": 512 },
+      "grid": { "columns": 4, "rows": 1, "margin": 0, "spacing": 0 },
+      "renderSize": { "width": 128, "height": 256 },
+      "anchor": [0.5, 0.5],
+      "filter": "linear",
+      "scrollFactor": 1.55,
+      "maxCenterIntrusion": 54,
+      "optionalInReducedEffects": true,
+      "fallback": { "type": "renderer", "key": "forest_foreground" },
+      "budgetBytes": 2097152
+    },
+    "bg_forest_landmarks": {
+      "kind": "spriteSheet",
+      "status": "planned",
+      "path": "assets/slice/forest/backgrounds/bg-forest-landmarks-v1.png",
+      "frame": { "width": 160, "height": 160 },
+      "grid": { "columns": 5, "rows": 1, "margin": 0, "spacing": 0 },
+      "renderSize": { "width": 80, "height": 80 },
+      "anchor": [0.5, 0.5],
+      "filter": "linear",
+      "fallback": { "type": "renderer", "key": "forest_landmarks" },
+      "budgetBytes": 512000,
+      "frames": ["watchtower", "bridge", "destroyed-outpost", "clearing-marker", "alien-fragment"]
+    },
+    "bg_forest_mist": {
+      "kind": "spriteSheet",
+      "status": "planned",
+      "path": "assets/slice/forest/backgrounds/bg-forest-mist-v1.png",
+      "frame": { "width": 256, "height": 128 },
+      "grid": { "columns": 3, "rows": 1, "margin": 0, "spacing": 0 },
+      "renderSize": { "width": 160, "height": 80 },
+      "anchor": [0.5, 0.5],
+      "filter": "linear",
+      "opacityRange": [0.06, 0.14],
+      "optionalInReducedEffects": true,
+      "fallback": { "type": "renderer", "key": "forest_mist" },
+      "budgetBytes": 393216
+    },
+    "ui_hud_icons": {
+      "kind": "spriteSheet",
+      "status": "planned",
+      "path": "assets/slice/forest/ui/ui-hud-icons-v1.png",
+      "frame": { "width": 24, "height": 24 },
+      "grid": { "columns": 8, "rows": 1, "margin": 0, "spacing": 0 },
+      "renderSize": { "width": 16, "height": 16 },
+      "anchor": [0.5, 0.5],
+      "filter": "nearest",
+      "fallback": { "type": "canvasGlyphSet", "key": "hud_icons" },
+      "budgetBytes": 18432,
+      "frames": ["life", "power", "emp", "shield", "missile", "audio-on", "audio-off", "pause"]
+    },
+    "boss_iron_wolf": {
+      "kind": "spriteSheet",
+      "status": "planned-optional",
+      "path": "assets/slice/forest/bosses/boss-iron-wolf-combat-v1.png",
+      "frame": { "width": 112, "height": 96 },
+      "grid": { "columns": 6, "rows": 2, "margin": 0, "spacing": 0 },
+      "renderSize": { "width": 84, "height": 72 },
+      "anchor": [0.5, 0.5],
+      "pivotPx": [56, 48],
+      "hurtbox": { "offsetX": -35, "offsetY": -27, "width": 70, "height": 54 },
+      "filter": "nearest",
+      "fallback": { "type": "procedural", "key": "boss_iron_wolf" },
+      "budgetBytes": 516096,
+      "clips": {
+        "idle": { "frames": [0, 1, 2, 3], "fps": 10, "loop": true },
+        "telegraphCore": { "frames": [4, 5], "fps": 12, "loop": false, "holdLastFrame": true, "eventFrame": 5 },
+        "sideModules": { "frames": [6, 7], "fps": 10, "loop": true },
+        "rage": { "frames": [8, 9, 10], "fps": 12, "loop": true },
+        "hit": { "frames": [11], "durationMs": 70, "loop": false, "holdLastFrame": false }
+      }
+    },
+    "background_forest_25d": {
+      "kind": "image",
+      "status": "prototype-deprecated-for-tiling",
+      "path": "assets/backgrounds/forest-seamless-bg.png",
+      "sourceSize": { "width": 768, "height": 1216 },
+      "renderSize": { "width": 360, "height": 570 },
+      "anchor": [0, 0],
+      "filter": "linear",
+      "fallback": { "type": "renderer", "key": "forest_stable_fallback" },
+      "budgetBytes": 3735552,
+      "knownIssues": ["visible-horizontal-seam", "river-discontinuity", "lighting-discontinuity"]
+    },
+    "background_forest_concept": {
+      "kind": "referenceImage",
+      "status": "reference-only",
+      "path": "assets/backgrounds/forest-25d-concept-v1.png",
+      "sourceSize": { "width": 941, "height": 1672 },
+      "runtime": false,
+      "budgetBytes": 6293408
+    },
+    "concept_forest_slice_board": {
+      "kind": "referenceImage",
+      "status": "reference-approved-with-revisions",
+      "path": "assets/concepts/forest-vertical-slice-board-v1.png",
+      "sourceSize": { "width": 1536, "height": 1024 },
+      "runtime": false,
+      "budgetBytes": 6291456,
+      "generationLog": "docs/asset-generation-log.md#gen-001--prancha-do-vertical-slice-da-floresta"
+    },
+    "concept_forest_silhouette_sheet": {
+      "kind": "referenceImage",
+      "status": "reference-approved-with-revisions",
+      "path": "assets/concepts/forest-silhouette-sheet-v1.png",
+      "sourceSize": { "width": 1536, "height": 1024 },
+      "pixelFormat": "rgb24",
+      "hasAlpha": false,
+      "runtime": false,
+      "sourcePixelBytes": 4718592,
+      "budgetBytes": 6291456,
+      "knownIssues": ["checkerboard-baked-into-image", "not-a-technical-grid", "thumbnail-scale-is-illustrative"],
+      "generationLog": "docs/asset-generation-log.md#gen-002--folha-de-silhuetas-do-elenco-básico"
+    }
+  },
+  "slice": {
+    "required": [
+      "player",
+      "player_overdrive",
+      "enemy_basic",
+      "enemy_fast",
+      "enemy_powerup",
+      "bullet_player",
+      "bullet_enemy",
+      "powerup",
+      "fx_hit_light",
+      "fx_explosion_light",
+      "bg_forest_atmosphere",
+      "bg_forest_distant",
+      "bg_forest_terrain_chunks",
+      "bg_forest_foreground",
+      "bg_forest_landmarks",
+      "bg_forest_mist",
+      "ui_hud_icons"
+    ],
+    "optional": ["boss_iron_wolf"],
+    "logicalResolution": [360, 640],
+    "targetUncompressedBudgetBytes": 20971520
+  }
+}

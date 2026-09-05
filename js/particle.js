@@ -10,6 +10,8 @@ export class ParticleSystem {
     this.particles = [];
     this.floatingTexts = [];
     this.rings = [];
+    this.hitEffects = [];
+    this.explosionEffects = [];
   }
 
   update(dt) {
@@ -49,9 +51,25 @@ export class ParticleSystem {
         this.rings.splice(i, 1);
       }
     }
+
+    for (let i = this.hitEffects.length - 1; i >= 0; i--) {
+      const effect = this.hitEffects[i];
+      effect.age += dt;
+      if (effect.age >= effect.duration) {
+        this.hitEffects.splice(i, 1);
+      }
+    }
+
+    for (let i = this.explosionEffects.length - 1; i >= 0; i--) {
+      const effect = this.explosionEffects[i];
+      effect.age += dt;
+      if (effect.age >= effect.duration) {
+        this.explosionEffects.splice(i, 1);
+      }
+    }
   }
 
-  render(ctx) {
+  render(ctx, assetLoader = null) {
     ctx.save();
 
     // Renderiza anéis de choque (ex: Pulso EMP ou Explosão de Boss)
@@ -64,11 +82,31 @@ export class ParticleSystem {
       ctx.stroke();
     }
 
+    const explosionSprite = assetLoader?.get('fx_explosion_light');
+    if (explosionSprite && explosionSprite.width >= 336 && explosionSprite.height >= 48) {
+      ctx.imageSmoothingEnabled = false;
+      for (const effect of this.explosionEffects) {
+        const frameIndex = this.getExplosionEffectFrameIndex(effect);
+        ctx.globalAlpha = 1;
+        ctx.drawImage(explosionSprite, frameIndex * 48, 0, 48, 48, effect.x - 20, effect.y - 20, 40, 40);
+      }
+    }
+
     // Renderiza partículas normais
     for (const p of this.particles) {
       ctx.fillStyle = p.color;
       ctx.globalAlpha = Math.min(1, p.life / p.maxLife);
       ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    }
+
+    const hitSprite = assetLoader?.get('fx_hit_light');
+    if (hitSprite && hitSprite.width >= 120 && hitSprite.height >= 24) {
+      ctx.imageSmoothingEnabled = false;
+      for (const effect of this.hitEffects) {
+        const frameIndex = this.getHitEffectFrameIndex(effect);
+        ctx.globalAlpha = 1;
+        ctx.drawImage(hitSprite, frameIndex * 24, 0, 24, 24, effect.x - 12, effect.y - 12, 24, 24);
+      }
     }
 
     // Renderiza textos flutuantes
@@ -83,7 +121,10 @@ export class ParticleSystem {
     ctx.restore();
   }
 
-  spawnExplosion(x, y, color = '#ff7700', count = 18, maxSpeed = 160) {
+  spawnExplosion(x, y, color = '#ff7700', count = 18, maxSpeed = 160, animated = false) {
+    if (animated) {
+      this.explosionEffects.push({ x, y, age: 0, duration: 7 / 22 });
+    }
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = Math.random() * maxSpeed + 20;
@@ -131,6 +172,7 @@ export class ParticleSystem {
   }
 
   spawnHitSparks(x, y, color = '#ffea00', count = 4) {
+    this.hitEffects.push({ x, y, age: 0, duration: 5 / 24 });
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = 60 + Math.random() * 90;
@@ -147,6 +189,14 @@ export class ParticleSystem {
         decay: 6
       });
     }
+  }
+
+  getHitEffectFrameIndex(effect) {
+    return Math.min(4, Math.floor((effect.age / effect.duration) * 5));
+  }
+
+  getExplosionEffectFrameIndex(effect) {
+    return Math.min(6, Math.floor((effect.age / effect.duration) * 7));
   }
 
   spawnPulseRing(x, y, maxRadius = 380, color = '#00f0ff') {
@@ -181,5 +231,7 @@ export class ParticleSystem {
     this.particles.length = 0;
     this.floatingTexts.length = 0;
     this.rings.length = 0;
+    this.hitEffects.length = 0;
+    this.explosionEffects.length = 0;
   }
 }

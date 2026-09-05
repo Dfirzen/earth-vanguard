@@ -38,13 +38,36 @@ export class PowerUp {
     ctx.shadowBlur = 6 + pulse * 6;
 
     if (sprite) {
-      ctx.drawImage(sprite, this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
+      const hasPickupSheet = sprite.width >= 144 && sprite.height >= 24;
+      if (hasPickupSheet) {
+        const frameIndex = this.getAnimationFrameIndex();
+        const renderSize = 20;
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(
+          sprite,
+          frameIndex * 24,
+          0,
+          24,
+          24,
+          this.x - renderSize / 2,
+          this.y - renderSize / 2,
+          renderSize,
+          renderSize
+        );
+      } else {
+        ctx.drawImage(sprite, this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
+      }
     } else {
       ctx.fillStyle = '#ffb703';
       ctx.fillRect(this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
     }
 
     ctx.restore();
+  }
+
+  getAnimationFrameIndex() {
+    // `time` advances at 3x in update; this conversion keeps the visual at 10 fps.
+    return Math.floor((this.time / 3) * 10) % 6;
   }
 
   getBounds() {

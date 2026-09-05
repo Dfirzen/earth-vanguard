@@ -1,8 +1,8 @@
 const FOREST_ASSET_KEY = 'background_forest_25d';
 
 /**
- * Renderer dinâmico com Parallax 2.5D da Fase 1 (Floresta).
- * Camada 1: Cenário e Rio em rolagem contínua infinita (Seamless).
+ * Renderer da Fase 1: composição fixa com atmosfera animada.
+ * Camada 1: Floresta e rio estáveis, sem repetição da imagem.
  * Camada 2: Microclima da floresta (partículas/esporos bioluminescentes à meia altitude).
  * Camada 3: Neblinas volumétricas e nuvens translúcidas em alta velocidade (próximas à nave).
  */
@@ -37,11 +37,11 @@ export class ForestRenderer {
   render(ctx, { assetLoader, phase, offsets = [0, 0, 0], time = 0, speedMultiplier = 1 }) {
     const concept = assetLoader?.get(FOREST_ASSET_KEY);
 
-    // 1. CAMADA 1: Cenário Base (Floresta, Cânion e Rio) com rolagem vertical infinita
+    // A arte não é ladrilhável: mantenha rio e árvores no mesmo lugar.
     if (concept) {
-      this.drawScrollingConcept(ctx, concept, offsets[1] || (time * 62));
+      this.drawStableConcept(ctx, concept);
     } else {
-      this.drawStableFallback(ctx, offsets[1] || (time * 62));
+      this.drawStableFallback(ctx);
     }
 
     // 2. CAMADA 2: Microclima e partículas de copa (Meia Altitude)
@@ -55,24 +55,18 @@ export class ForestRenderer {
     if (phase === 'boss') this.drawIronWolfFocus(ctx);
   }
 
-  drawScrollingConcept(ctx, image, scrollOffset) {
-    const w = this.width;
-    const imgW = image.naturalWidth || image.width || w;
+  drawStableConcept(ctx, image) {
+    const imgW = image.naturalWidth || image.width || this.width;
     const imgH = image.naturalHeight || image.height || this.height;
-    const scaledH = Math.round(w * (imgH / imgW));
-
-    // Rolagem contínua para baixo calculada pelo período real da imagem proporcional
-    const y = ((scrollOffset % scaledH) + scaledH) % scaledH;
+    // Cover centralizado: cobre todo o Canvas sem deformar a arte.
+    const scale = Math.max(this.width / imgW, this.height / imgH);
+    const width = imgW * scale;
+    const height = imgH * scale;
 
     ctx.save();
     ctx.imageSmoothingEnabled = true;
 
-    // Renderiza ladrilhos contínuos para cobrir 100% da altura da tela sem frestas
-    ctx.drawImage(image, 0, y - scaledH, w, scaledH);
-    ctx.drawImage(image, 0, y, w, scaledH);
-    if (y < this.height) {
-      ctx.drawImage(image, 0, y + scaledH, w, scaledH);
-    }
+    ctx.drawImage(image, (this.width - width) / 2, (this.height - height) / 2, width, height);
     ctx.restore();
   }
 
@@ -117,7 +111,7 @@ export class ForestRenderer {
     ctx.restore();
   }
 
-  drawStableFallback(ctx, scrollOffset) {
+  drawStableFallback(ctx) {
     const w = this.width;
     const h = this.height;
     const gradient = ctx.createLinearGradient(0, 0, 0, h);
@@ -127,8 +121,7 @@ export class ForestRenderer {
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, w, h);
 
-    // Rio fluindo em loop
-    const riverY = scrollOffset % h;
+    // Rio fixo, também quando a imagem ainda não carregou.
     ctx.fillStyle = '#1a716f';
     ctx.beginPath();
     ctx.moveTo(w * 0.5 - 20, 0);
