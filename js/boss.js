@@ -1,4 +1,6 @@
 import { getBossAttackHandler } from './bosses/attackRegistry.js';
+import { drawIronWolfVisuals, drawIronWolfPlates } from './bosses/ironWolfVisuals.js';
+import { drawIronWolfDeath } from './bosses/ironWolfDeath.js';
 
 /**
  * Módulo de Chefes (Boss) — Suporte a todos os Mini-Bosses, Elites e Bosses Finais
@@ -211,12 +213,17 @@ export class Boss {
     }
 
     if (sprite) {
-      ctx.drawImage(sprite, this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
+      ctx.imageSmoothingEnabled = false;
+      if (!drawIronWolfDeath(ctx, this, sprite)) {
+        ctx.drawImage(sprite, this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
+      }
     } else {
       ctx.fillStyle = this.isFinalBoss ? '#ff0055' : (this.isElite ? '#f59e0b' : '#485460');
       ctx.fillRect(this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
     }
 
+    if (sprite?.width === 112 && sprite?.height === 96) drawIronWolfPlates(ctx, this);
+    drawIronWolfVisuals(ctx, this);
     ctx.restore();
   }
 

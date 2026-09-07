@@ -1,4 +1,5 @@
 import { getAllShips } from './shipRegistry.js';
+import { drawShipPreview } from './drawShipPreview.js';
 
 /**
  * Controlador de Interface da Tela de Seleção de Naves (ShipSelectionUI)
@@ -317,8 +318,7 @@ export class ShipSelectionUI {
       const drawW = 48;
       const drawH = 54;
       if (sprite) {
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(sprite, centerX - drawW / 2, centerY - drawH / 2, drawW, drawH);
+        drawShipPreview(ctx, sprite, spriteKey, this.animTime, centerX - drawW / 2, centerY - drawH / 2, drawW, drawH);
       } else {
         ctx.fillStyle = themeColor;
         ctx.fillRect(centerX - 16, centerY - 18, 32, 36);

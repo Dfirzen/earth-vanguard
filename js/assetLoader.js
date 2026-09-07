@@ -1,6 +1,7 @@
 import { generateCommonSprites } from './sprites/commonSprites.js';
 import { generatePlayableShipSprites } from './sprites/playableShipSprites.js';
 import { generateWorld1BossSprites } from './sprites/world1BossSprites.js';
+import { prepareIronWolf } from './sprites/prepareIronWolf.js';
 
 /**
  * Gerenciador de Recursos e Sprites (AssetLoader)
@@ -36,8 +37,14 @@ export class AssetLoader {
     return new Promise((resolve) => {
       const img = new Image();
       img.onload = () => {
-        this.images.set(key, img);
-        resolve(img);
+        try {
+          const sprite = key === 'boss_iron_wolf' ? prepareIronWolf(img) : img;
+          this.images.set(key, sprite);
+          resolve(sprite);
+        } catch {
+          // Invalid/tainted source retains the existing procedural fallback.
+          resolve(null);
+        }
       };
       img.onerror = () => {
         // Usa o sprite procedural como fallback sem travar a execução

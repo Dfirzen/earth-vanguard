@@ -725,7 +725,12 @@ export class Game {
     for (const enemy of this.enemies) {
       if (!enemy.active) continue;
       if (this.checkAABB(enemy.getBounds(), playerBounds)) {
-        enemy.takeDamage(999, this.particleSystem);
+        const destroyed = enemy.takeDamage(999, this.particleSystem);
+        if (destroyed && enemy.isPowerupCarrier) {
+          this.powerups.push(new PowerUp(enemy.x, enemy.y));
+          this.powerupKills = 0;
+          this.powerupCarrierSpawned = false;
+        }
         const tookHit = this.player.takeDamage(this.particleSystem, this.audio);
         if (tookHit) {
           this.triggerScreenShake(0.5, 6);

@@ -33,7 +33,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     enemy_heavy: 'assets/enemies/enemy_heavy.png',
     // Spritesheet técnica 6 x 1 construída sobre o Carrier dourado aprovado.
     enemy_powerup: 'assets/slice/forest/enemies/enemy-carrier-flight-v1.png',
-    boss_iron_wolf: 'assets/bosses/iron_wolf.png',
+    boss_iron_wolf: 'assets/slice/forest/bosses/boss-iron-wolf-source-v1.png',
     boss_sparrow_guardian: 'assets/bosses/sparrow_guardian.png',
     boss_mountain_fang: 'assets/bosses/mountain_fang.png',
     boss_aqua_viper: 'assets/bosses/aqua_viper.png',

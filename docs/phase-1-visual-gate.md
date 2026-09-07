@@ -26,4 +26,25 @@ Execute `npm run dev` e abra `/docs/visual-gate.html`. A cena usa Enemy, Bullet,
 3. Registrar capturas controladas de idle, telegraph, dano, explosão e coleta, além de combate real.
 4. Só então iniciar o Iron Wolf, com o elenco comum estabilizado.
 
-O laboratório foi entregue para essa inspeção, mas novas capturas dele ainda não foram verificadas nesta etapa. A revisão da Vanguard completa (bank/fire/hit) e a coleta real também permanecem pendentes. Nenhum asset novo foi gerado.
+## Verificação em navegador — 05/09/2026
+
+Executada com Chrome headless em contextos isolados: desktop 1280×900 e mobile emulado 390×844 com toque. Reprodução: iniciar Vite e executar `scripts/verify-visual-gate.cjs` com Playwright disponível em NODE_PATH. Não representa medição em aparelho físico.
+
+- Ambos iniciaram combate sem erros de JavaScript ou overflow horizontal; toque enviado na sessão mobile.
+- Capturas inspecionadas: [combate mobile](baseline-captures/gate-2026-09-05/mobile-combat.png) e [estados controlados](baseline-captures/gate-2026-09-05/desktop-controlled.png). Floresta contínua no enquadramento fixo, controles visíveis, projéteis distinguíveis por forma e cor.
+- Rotina real `Game.checkCollisions` exercitada com Player e PowerUp reais em estado isolado: a 0,1 px fora da borda não coleta; após avançar 0,2 px coleta, POWER passa de 1 para 2 e score aumenta 250. Não é uma simulação de destruição e coleta pelo toque.
+- [Resultados estruturados](baseline-captures/gate-2026-09-05/results.json) e quatro capturas salvas no diretório da revisão.
+- Carrier continua muito claro no frame de impacto mesmo sem filtro duplicado. Ajuste estético opcional; não impede teste jogável.
+
+Conclusão: aprovado para continuar o protótipo e testes externos; não é aprovação final de arte. Permanecem pendentes desempenho em celular físico, revisão completa bank/fire/hit da Vanguard e sequência integral de destruição do Carrier até coleta por toque. Nenhum asset novo foi gerado.
+
+## Complemento — Vanguard e hangar, 07/09/2026
+
+- Laboratório ampliado com cinco instâncias reais de Player em escala de combate: idle, fire, bank esquerdo, bank direito e hit. Estados forçados para revisar recortes; não validam a duração ou transição durante uma partida.
+- Capturas em 0, 0,1, 0,2 e 0,3 s, além da cena em 0,05 s, executadas em desktop e mobile emulado. Inspecionados visualmente o hangar mobile e a cena desktop em 0,1 s: uma única Vanguard no menu e estados separados, sem vazamento de células vizinhas.
+- Evidências desta reexecução salvas no diretório original `baseline-captures/gate-2026-09-05/` (as capturas e results.json anteriores foram atualizados). Novos arquivos: `mobile-hangar.png`, `desktop-hangar.png` e `*-vanguard-*.png`.
+- Teste de regressão verifica os onze recortes usados por Player.render e a preservação da hitbox. Total: 26 testes aprovados e build concluído.
+- Chrome desktop e mobile emulado: sem erros de JavaScript; partida sem overflow horizontal; teste isolado de coleta aprovado novamente.
+- Fundo e regras de combate não alterados. Correções e laboratório continuam locais, sem novo deploy.
+
+Próxima pendência técnica: sequência integral de destruição do Carrier e coleta por toque. A avaliação dos timings em combate e o desempenho em aparelho físico continuam distintos desta inspeção controlada. Iron Wolf vem depois dessa estabilização.

@@ -6,22 +6,26 @@
 <p>Cena de teste com os renderizadores reais. Não é uma partida e não altera o perfil.</p>
 <button id="pause">Pausar</button><label>Tempo <input id="time" type="range" min="0" max="3" step="0.01" value="0"><output></output></label>
 <p>Topo: Basic, Fast e Carrier. Centro: projéteis e pickup. Base: impacto e explosão em ciclo repetido.</p>
+<p>Vanguard, em escala de combate: repouso, tiro, esquerda, direita e dano. Os estados são forçados para inspeção; não representam sua duração em partida.</p>
 <p>Pause e mova o tempo para inspecionar cada recorte. A floresta permanece fixa em qualquer instante; apenas a atmosfera se move.</p>
 </aside></main>
 <script type="module">
 import { Enemy } from '/js/enemy.js';
+import { Player } from '/js/player.js';
 import { Bullet } from '/js/bullet.js';
 import { PowerUp } from '/js/powerup.js';
 import { ParticleSystem } from '/js/particle.js';
 import { ForestRenderer } from '/js/backgrounds/forestRenderer.js';
 const paths={enemy_basic:'enemies/enemy-basic-flight-v1.png',enemy_fast:'enemies/enemy-fast-flight-v1.png',enemy_powerup:'enemies/enemy-carrier-flight-v1.png',bullet_player:'projectiles/projectile-vanguard-primary-v1.png',bullet_enemy:'projectiles/projectile-enemy-common-v1.png',powerup:'pickups/pickup-power-v1.png',fx_hit_light:'effects/fx-hit-light-v1.png',fx_explosion_light:'effects/fx-explosion-light-v1.png'};
 const images={};
+paths.player='ships/ship-vanguard-combat-v1.png';
 await Promise.all(Object.entries({...paths,background_forest_25d:'/assets/backgrounds/forest-seamless-bg.png'}).map(async([key,path])=>{const im=new Image();im.src=path.startsWith('/')?path:'/assets/slice/forest/'+path;await im.decode();images[key]=im;}));
 const loader={get:key=>images[key]},ctx=document.querySelector('canvas').getContext('2d');
 const forest=new ForestRenderer(360,640);
 const enemies=['basic','fast','powerup_carrier'].map((type,i)=>new Enemy({x:70+i*110,y:130,type}));
 const bullets=[new Bullet({x:90,y:260}),new Bullet({x:180,y:260,isPlayer:false,width:8,height:8})];
 const pickup=new PowerUp(270,260),fx=new ParticleSystem();
+const previews=['Idle','Tiro','Esq.','Dir.','Dano'].map((label,i)=>({label,player:new Player(360,640),x:36+i*72}));
 let playing=true,t=0,last=performance.now();
 const slider=document.querySelector('input');
 document.querySelector('button').onclick=()=>{playing=!playing;document.querySelector('button').textContent=playing?'Pausar':'Continuar';};
@@ -32,6 +36,13 @@ forest.render(ctx,{assetLoader:loader,offsets:[0,t/3*period,0],time:0});
 enemies.forEach(e=>{e.time=t;e.shootTimer=.3-t%.6;e.hitFlashTimer=e.isPowerupCarrier&&t%1<.08?.08-t%1:0;e.render(ctx,loader);});
 bullets.forEach(b=>{b.lifetime=t;b.render(ctx,loader);});pickup.time=t*3;pickup.render(ctx,loader);
 fx.hitEffects=[{x:100,y:400,age:t%(5/24),duration:5/24}];fx.explosionEffects=[{x:250,y:400,age:t%(7/22),duration:7/22}];fx.render(ctx,loader);
+previews.forEach(({label,player,x},i)=>{
+player.x=x;player.y=525;player.spriteAnimationTime=t;
+player.fireAnimationTimer=i===1?.055:0;player.horizontalMotion=i===2?-1:i===3?1:0;player.hitAnimationTimer=i===4?.08:0;
+player.render(ctx,loader);
+ctx.fillStyle='#e3f1f5';ctx.font='11px monospace';ctx.textAlign='center';ctx.fillText(label,x,565);
+ctx.fillText('f'+player.getCombatFrameIndex(),x,580);
+});
 slider.value=t;document.querySelector('output').textContent=t.toFixed(2)+' s';requestAnimationFrame(draw);}
 requestAnimationFrame(draw);
 </script></html>

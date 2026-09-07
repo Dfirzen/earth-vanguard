@@ -1,0 +1,32 @@
+[
+  {
+    "name": "desktop",
+    "viewport": {
+      "width": 1280,
+      "height": 900
+    },
+    "overflow": false,
+    "errors": [],
+    "collection": {
+      "outside": true,
+      "collected": true,
+      "power": 2,
+      "score": 250
+    }
+  },
+  {
+    "name": "mobile",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "overflow": false,
+    "errors": [],
+    "collection": {
+      "outside": true,
+      "collected": true,
+      "power": 2,
+      "score": 250
+    }
+  }
+]

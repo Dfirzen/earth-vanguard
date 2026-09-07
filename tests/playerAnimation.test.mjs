@@ -3,6 +3,21 @@ import assert from 'node:assert/strict';
 
 import { Player } from '../js/player.js';
 
+test('render recorta todos os onze frames utilizados sem alterar tamanho ou hitbox', () => {
+  const player = new Player(360, 640);
+  const sheet = { width: 192, height: 80 };
+  const bounds = player.getBounds();
+  let call;
+  const ctx = { save() {}, restore() {}, drawImage(...args) { call = args; } };
+  for (let frame = 0; frame <= 10; frame++) {
+    player.getCombatFrameIndex = () => frame;
+    player.render(ctx, { get: () => sheet });
+    assert.deepEqual(call, [sheet, frame % 6 * 32, Math.floor(frame / 6) * 40,
+      32, 40, player.x - player.width / 2, player.y - player.height / 2, player.width, player.height]);
+    assert.deepEqual(player.getBounds(), bounds);
+  }
+});
+
 
 test('seleciona frames da spritesheet da Vanguard por estado visual', () => {
   const player = new Player(360, 640);

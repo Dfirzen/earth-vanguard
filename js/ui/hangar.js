@@ -1,3 +1,5 @@
+import { drawShipPreview } from '../ships/drawShipPreview.js';
+
 /**
  * Controlador do Hangar de Comando.
  * Renderiza seleção de mundo/lado/fase e a nave equipada sem conhecer
@@ -216,8 +218,7 @@ export class HangarUI {
 
     const sprite = this.assetLoader.get(ship.spriteKey || 'player');
     if (sprite) {
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(sprite, centerX - 30, centerY - 34, 60, 68);
+      drawShipPreview(ctx, sprite, ship.spriteKey || 'player', this.animTime, centerX - 30, centerY - 34, 60, 68);
     }
     ctx.restore();
   }
