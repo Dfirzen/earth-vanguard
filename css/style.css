@@ -82,10 +82,10 @@ body {
 .touch-skill-controls {
   display: none;
   position: absolute;
-  right: max(8px, env(safe-area-inset-right));
+  left: max(8px, env(safe-area-inset-left));
   bottom: max(10px, env(safe-area-inset-bottom));
-  width: 126px;
-  height: 108px;
+  width: 48px;
+  height: 160px;
   z-index: 30;
   pointer-events: none;
 }
@@ -111,9 +111,9 @@ body {
 }
 
 .touch-skill-key { font-size: 10px; }
-.touch-skill-q { color: #00f0ff; left: 0; bottom: 0; }
-.touch-skill-w { color: #00ff88; left: 38px; top: 0; }
-.touch-skill-e { color: #ff4b5c; right: 0; bottom: 0; }
+.touch-skill-q { color: #00f0ff; left: 0; top: 0; }
+.touch-skill-w { color: #00ff88; left: 0; top: 56px; }
+.touch-skill-e { color: #ff4b5c; left: 0; top: 112px; }
 .touch-skill-btn.pressed { transform: scale(0.9); background: currentColor; color: #07101b; }
 .touch-skill-btn.cooldown { opacity: 0.48; filter: saturate(0.35); }
 
@@ -128,7 +128,7 @@ body {
 }
 
 @media (max-height: 680px) and (hover: none), (max-height: 680px) and (max-width: 600px) {
-  .touch-skill-controls { transform: scale(0.88); transform-origin: right bottom; }
+  .touch-skill-controls { transform-origin: left bottom; }
 }
 
 /* Efeito sutil CRT / Scanlines */
