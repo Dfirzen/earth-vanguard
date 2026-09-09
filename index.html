@@ -206,13 +206,15 @@
 
       <!-- Placeholder da Loja (economia será implementada em etapa posterior) -->
       <div id="screen-shop" class="ui-overlay hidden">
-        <div class="modal-card shop-placeholder-card">
-          <span class="shop-placeholder-icon">◇</span>
-          <p class="hangar-brand-kicker">ARMORY LINK</p>
-          <h2 class="modal-title">LOJA EM PREPARAÇÃO</h2>
-          <p class="shop-placeholder-copy">O setor de engenharia ainda está calibrando os módulos de tiro, mísseis, EMP e escudo.</p>
-          <div class="shop-placeholder-vp"><span>SEU SALDO</span><strong id="shop-vp">0000 VP</strong></div>
-          <button id="btn-shop-back" class="arcade-btn" type="button">VOLTAR AO HANGAR</button>
+        <div class="arsenal">
+          <header class="arsenal-header"><button id="btn-shop-back" type="button" aria-label="Voltar ao hangar">‹</button><div><small>ENGENHARIA • TERRA</small><h2>ARSENAL</h2></div><div class="arsenal-wallet"><span id="arsenal-balance">◆ 0</span><small>SALDO SALVO</small></div></header>
+          <p class="arsenal-demo">4 MÓDULOS ATIVOS · melhorias para todas as naves</p>
+          <p id="arsenal-purchase-status" role="status"></p>
+          <div class="arsenal-ship"><canvas id="arsenal-ship" width="120" height="90"></canvas><div><small>NAVE EQUIPADA</small><h3 id="arsenal-ship-name">VANGUARD</h3><p>Prepare sua próxima missão.</p></div></div>
+          <div class="arsenal-section"><strong>MÓDULOS</strong><span>Selecione para inspecionar</span></div>
+          <div id="arsenal-modules" class="arsenal-modules" aria-label="Módulos de melhoria"></div>
+          <section class="arsenal-detail" aria-live="polite"><div class="arsenal-section"><h3 id="arsenal-title"></h3><span id="arsenal-level"></span></div><p id="arsenal-desc"></p><div id="arsenal-bars" class="arsenal-bars"></div><p id="arsenal-progress"></p><div class="arsenal-stats"><div><small>ATUAL</small><strong id="arsenal-current"></strong></div><span>→</span><div><small>PRÓXIMO UPGRADE</small><strong id="arsenal-next"></strong></div></div><button class="arsenal-buy" disabled> <span>MELHORAR · ◆ <b id="arsenal-price"></b></span><small>COMPRA DESATIVADA NESTA PRÉVIA</small></button></section>
+          <footer class="arsenal-footer"><strong>MUNDO 1 · 15 NÍVEIS GLOBAIS</strong><p>5 compras completam cada barra. Os níveis valem para todas as naves.</p><small>Todos os módulos aplicados ao iniciar a missão. Economia e combate em balanceamento.</small></footer>
         </div>
       </div>
 

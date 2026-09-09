@@ -243,7 +243,7 @@ function createSunflowerExplodingOrb({ x, y, vy, damage, shardCount = 4, shardDa
               y: b.y,
               vx: Math.cos(angle) * speed,
               vy: Math.sin(angle) * speed,
-              damage: shardDamage,
+              damage: shardDamage * (b.primaryDamageMultiplier ?? 1),
               width: 6,
               height: 6,
               isPlayer: true,

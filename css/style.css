@@ -790,6 +790,53 @@ body {
 .hangar-action.launch span { color: #04111d; }
 .hangar-action:hover, .hangar-icon-btn:hover { filter: brightness(1.25); transform: translateY(-1px); }
 
+#screen-shop { padding: 0; background: #092c36; overflow-y: auto; justify-content: flex-start; }
+.arsenal { width: 100%; padding: 46px 14px 20px; color: #e6faf9; text-align: left; }
+.arsenal small { font-size: 9px; letter-spacing: .7px; }
+.arsenal-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.arsenal-header button { width: 36px; height: 42px; border: 1px solid #287581; background: #10434c; color: white; font-size: 28px; }
+.arsenal-header h2 { font: 16px var(--font-pixel); margin: 7px 0; color: #fff; }
+.arsenal-header small { color: #8ac4cd; font-size: 8px; }
+.attempt-coins { color: #ffd150; font-size: 12px; margin: 8px 0 14px; text-align: center; }
+.arsenal-wallet { text-align: right; white-space: nowrap; }
+.arsenal-wallet span { display: block; color: #ffd150; font-size: 20px; font-weight: 700; }
+.arsenal-demo { margin: 12px 0; padding: 6px; background: #153e48; color: #a5c5c9; font-size: 10px; text-align: center; }
+.arsenal-ship { display: flex; align-items: center; gap: 10px; min-height: 96px; background: radial-gradient(ellipse at 20% 75%, #167185, transparent 65%), repeating-linear-gradient(0deg, transparent 0 15px, #ffffff05 16px); border-bottom: 1px solid #33727c; }
+.arsenal-ship canvas { width: 105px; height: 79px; image-rendering: pixelated; flex-shrink: 0; }
+.arsenal-ship small { color: #8ac4cd; }
+.arsenal-ship h3 { font-size: 19px; color: white; }
+.arsenal-ship p { font-size: 11px; color: #91b4bb; }
+.arsenal-section { display: flex; justify-content: space-between; align-items: center; gap: 5px; margin: 12px 0 8px; }
+.arsenal-section strong { font-size: 11px; letter-spacing: 2px; }
+.arsenal-section span { color: #9bc4cb; font-size: 10px; }
+.arsenal-modules { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.arsenal-modules button { min-height: 73px; padding: 7px 2px; border: 1px solid #397380; background: #103f4a; color: #c6e4e8; cursor: pointer; }
+.arsenal-modules button[aria-pressed="true"] { background: #126379; border-color: #49e1ed; box-shadow: inset 0 -3px #42ccdf; }
+.arsenal-modules span { display: block; font-size: 22px; color: #50dfeb; line-height: 1.1; }
+.arsenal-modules strong { display: block; font-size: 9px; margin: 5px 0; }
+.arsenal-modules small { font-size: 8px; color: #8fbdc7; }
+.arsenal-detail { margin-top: 12px; padding: 12px; border: 1px solid #42717c; background: #08222d; }
+.arsenal-detail .arsenal-section { margin-top: 0; }
+.arsenal-detail h3 { font-size: 17px; color: #fff; }
+#arsenal-desc { color: #b0c8ce; font-size: 12px; line-height: 1.4; min-height: 34px; }
+.arsenal-bars { display: flex; gap: 7px; margin: 13px 0 6px; }
+.arsenal-bars div { display: flex; flex: 1; gap: 3px; padding: 3px; border: 1px solid #375965; }
+.arsenal-bars i { height: 13px; flex: 1; background: #24404b; }
+.arsenal-bars .filled { background: #44dfbf; }
+.arsenal-bars .up-next { background: #62542a; outline: 1px solid #ffcc50; }
+#arsenal-progress { font-size: 10px; color: #9cbac5; }
+.arsenal-stats { display: flex; align-items: center; justify-content: space-between; margin: 15px 0; }
+.arsenal-stats small { display: block; font-size: 8px; color: #89aeba; }
+.arsenal-stats strong { display: block; font-size: 17px; }
+.arsenal-stats div:last-child strong { color: #55e4bc; }
+.arsenal-buy { width: 100%; padding: 12px 4px; background: #dcb63f; color: #182b30; border: 0; border-bottom: 4px solid #91722b; opacity: 1; }
+.arsenal-buy span { display: block; font-weight: 700; font-size: 15px; }
+.arsenal-buy small { font-size: 8px; letter-spacing: 0; }
+.arsenal-footer { margin-top: 12px; border-left: 2px solid #768794; padding-left: 9px; }
+.arsenal-footer strong { color: #b9cbd4; font-size: 10px; }
+.arsenal-footer p { font-size: 11px; color: #98b2bd; margin: 3px 0; }
+.arsenal-footer small { font-size: 9px; color: #7798a4; }
+.arsenal button:focus-visible { outline: 2px solid #ffdc65; outline-offset: 2px; }
 .shop-placeholder-card { align-items: center; text-align: center; }
 .shop-placeholder-icon { color: #ffb703; font-size: 42px; line-height: 1; text-shadow: 0 0 16px rgba(255, 183, 3, 0.55); }
 .shop-placeholder-copy { margin: 10px 0 14px; color: #9eb0c6; font-size: 12px; line-height: 1.45; }

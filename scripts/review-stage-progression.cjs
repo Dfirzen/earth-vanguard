@@ -52,6 +52,8 @@ const assert = require('node:assert/strict');
       assert.equal(result.unlocked, dev ? 1 : 2);
       assert.equal(result.scoreDelta, 12000); // 140 hits x 50 + 5000 kill bonus: existing scoring.
       assert.equal(result.noDuplicate, true);
+      const coins = await page.evaluate(() => window.reviewGame.playerProfile.getData().currency);
+      assert.equal(coins, dev ? 0 : 120);
       await page.locator('#screen-stage-clear').waitFor({ state: 'visible' });
       if (!dev) {
         await page.screenshot({ path: 'docs/asset-previews/iron-wolf-stage-clear-v1.png' });
@@ -63,6 +65,7 @@ const assert = require('node:assert/strict');
       await page.waitForFunction(() => !!window.reviewGame);
       const persisted = await page.evaluate(() => window.reviewGame.worldManager.getUnlockedStage(1));
       assert.equal(persisted, dev ? 1 : 2);
+      assert.equal(await page.evaluate(() => window.reviewGame.playerProfile.getData().currency), coins);
       assert.deepEqual(errors, []);
       console.log(JSON.stringify({ dev, ...result, persisted, errors }));
       await context.close();

@@ -8,6 +8,8 @@ import { Player } from './player.js';
 import { Enemy } from './enemy.js';
 import { Boss } from './boss.js';
 import { PowerUp } from './powerup.js';
+import { openArsenalPreview } from './ui/arsenalPreview.js';
+import { shieldDuration } from './progression/upgradeEffects.js';
 import { Background } from './background.js';
 import { ParticleSystem } from './particle.js';
 import { UIManager } from './ui.js';
@@ -45,6 +47,8 @@ export class Game {
     this.background = new Background(this.width, this.height);
     this.particleSystem = new ParticleSystem();
     this.player = new Player(this.width, this.height);
+    this.player.onBossDamage = (boss, beforeHp) => this.rewardBossDamage(boss, beforeHp);
+    this.player.onEnemyDefeated = enemy => this.rewardEnemyDefeated(enemy);
     this.selectedShip = getShipById(this.playerProfile.getSelectedShip());
     this.isDevSession = false;
     this.pendingNavTarget = 'HANGAR';
@@ -288,8 +292,7 @@ export class Game {
 
   openShop() {
     this.state = 'SHOP';
-    const shopVp = document.getElementById('shop-vp');
-    if (shopVp) shopVp.textContent = `${String(this.playerProfile.getData().currency).padStart(4, '0')} VP`;
+    openArsenalPreview(this.selectedShip, this.assetLoader, this.playerProfile);
     this.ui.showScreen('shop');
   }
 
@@ -328,6 +331,10 @@ export class Game {
     this.selectedShip = getShipById(shipId);
     this.player.setShip(this.selectedShip);
     this.player.reset();
+    this.player.primaryUpgradeLevel = this.playerProfile.getGlobalUpgrades().primary;
+    this.player.missileUpgradeLevel = this.playerProfile.getGlobalUpgrades().missiles;
+    this.player.skills.w.activeDuration = shieldDuration(this.playerProfile.getGlobalUpgrades().shield);
+    this.player.empUpgradeLevel = this.playerProfile.getGlobalUpgrades().emp;
     this.player.isInvincibleDev = !!invincibility;
     this.player.infiniteOverdriveDev = !!infiniteOverdrive;
     this.player.power = infiniteOverdrive ? 5 : Math.max(1, Math.min(5, powerLevel));
@@ -348,6 +355,7 @@ export class Game {
     this.currentWorldId = worldId;
     this.currentStageNumber = stageNumber;
     this.currentStageConfig = this.worldManager.getStage(worldId, stageNumber);
+    this.currencyAttempt = { id: globalThis.crypto.randomUUID(), startScore: this.score, result: null };
 
     if (!this.isDevSession) {
       this.player.isInvincibleDev = false;
@@ -408,6 +416,10 @@ export class Game {
     this.player.setShip(this.selectedShip);
     this.player.reset();
     this.input.reset(this.width / 2, this.height - 90);
+    this.player.primaryUpgradeLevel = this.playerProfile.getGlobalUpgrades().primary;
+    this.player.missileUpgradeLevel = this.playerProfile.getGlobalUpgrades().missiles;
+    this.player.skills.w.activeDuration = shieldDuration(this.playerProfile.getGlobalUpgrades().shield);
+    this.player.empUpgradeLevel = this.playerProfile.getGlobalUpgrades().emp;
 
     // Mostra tela e texto flutuante de abertura da fase
     this.ui.showScreen('playing');
@@ -656,26 +668,7 @@ export class Game {
           bullet.active = false;
           const destroyed = enemy.takeDamage(bullet.damage, this.particleSystem);
           
-          if (destroyed) {
-            this.addScore(enemy.scoreValue, enemy.x, enemy.y);
-            this.audio.playEnemyExplosion(enemy.type === 'heavy' ? 'heavy' : 'basic');
-
-            // Gerenciamento de Power-Up
-            if (enemy.isPowerupCarrier) {
-              // Nave especial de Power-Up destruída -> dropa com 100% de certeza
-              this.powerups.push(new PowerUp(enemy.x, enemy.y));
-              this.powerupKills = 0;
-              this.powerupCarrierSpawned = false;
-            } else {
-              // Inimigo comum destruído -> incrementa o contador para o próximo Power-Up
-              if (this.powerupKills < this.powerupTargetKills) {
-                this.powerupKills++;
-                if (this.powerupKills >= this.powerupTargetKills && !this.powerupCarrierSpawned) {
-                  this.spawnPowerupCarrier();
-                }
-              }
-            }
-          }
+          if (destroyed) this.rewardEnemyDefeated(enemy);
           break;
         }
       }
@@ -684,13 +677,9 @@ export class Game {
       if (this.activeElite && this.activeElite.active && bullet.active && this.activeElite.state === 'fighting') {
         if (this.checkAABB(bBounds, this.activeElite.getBounds())) {
           bullet.active = false;
-          const destroyed = this.activeElite.takeDamage(bullet.damage, this.particleSystem);
-          this.addScore(40, bullet.x, bullet.y, false);
-          if (destroyed) {
-            this.addScore(this.activeElite.scoreValue || 2000, this.activeElite.x, this.activeElite.y, true);
-            this.triggerScreenShake(1.6, 6);
-            this.audio.playEnemyExplosion('elite');
-          }
+          const beforeHp = this.activeElite.hp;
+          this.activeElite.takeDamage(bullet.damage, this.particleSystem);
+          this.rewardBossDamage(this.activeElite, beforeHp);
         }
       }
 
@@ -698,13 +687,9 @@ export class Game {
       if (this.boss && this.boss.active && bullet.active && this.boss.state === 'fighting') {
         if (this.checkAABB(bBounds, this.boss.getBounds())) {
           bullet.active = false;
-          const destroyed = this.boss.takeDamage(bullet.damage, this.particleSystem);
-          this.addScore(50, bullet.x, bullet.y, false);
-          if (destroyed) {
-            this.addScore(this.boss.scoreValue || 5000, this.boss.x, this.boss.y, true);
-            this.triggerScreenShake(2.5, 8);
-            this.audio.playEnemyExplosion('boss');
-          }
+          const beforeHp = this.boss.hp;
+          this.boss.takeDamage(bullet.damage, this.particleSystem);
+          this.rewardBossDamage(this.boss, beforeHp);
         }
       }
     }
@@ -746,6 +731,39 @@ export class Game {
         this.player.addPower(this.particleSystem, this.audio);
         this.addScore(250, powerup.x, powerup.y, false);
       }
+    }
+  }
+
+  rewardEnemyDefeated(enemy) {
+    if (enemy.active || enemy.hp > 0 || enemy.defeatRewarded) return;
+    enemy.defeatRewarded = true;
+    this.addScore(enemy.scoreValue, enemy.x, enemy.y);
+    this.audio.playEnemyExplosion(enemy.type === 'heavy' ? 'heavy' : 'basic');
+    if (enemy.isPowerupCarrier) {
+      this.powerups.push(new PowerUp(enemy.x, enemy.y));
+      this.powerupKills = 0;
+      this.powerupCarrierSpawned = false;
+    } else if (this.powerupKills < this.powerupTargetKills) {
+      this.powerupKills++;
+      if (this.powerupKills >= this.powerupTargetKills && !this.powerupCarrierSpawned) this.spawnPowerupCarrier();
+    }
+  }
+
+  rewardBossDamage(boss, beforeHp) {
+    const damage = Math.max(0, beforeHp - Math.max(0, boss.hp));
+    if (!Number.isFinite(damage) || damage <= 0) return;
+    const rate = boss.isElite ? 40 : 50;
+    // Round cumulative damage, not each hit: fractions cannot change total reward.
+    boss.rewardedDamage = Math.min(boss.maxHp, (boss.rewardedDamage || 0) + damage);
+    const total = Math.round(boss.rewardedDamage * rate);
+    const delta = total - (boss.damagePointsAwarded || 0);
+    boss.damagePointsAwarded = total;
+    if (delta > 0) this.addScore(delta, boss.x, boss.y, false);
+    if (boss.hp <= 0 && !boss.defeatPointsAwarded) {
+      boss.defeatPointsAwarded = true;
+      this.addScore(boss.scoreValue || (boss.isElite ? 2000 : 5000), boss.x, boss.y, true);
+      this.triggerScreenShake(boss.isElite ? 1.6 : 2.5, boss.isElite ? 6 : 8);
+      this.audio.playEnemyExplosion(boss.isElite ? 'elite' : 'boss');
     }
   }
 
@@ -800,6 +818,7 @@ export class Game {
   }
 
   triggerStageClear() {
+    this.settleAttemptCoins('screen-stage-clear');
     this.persistRunHighScore();
     this.state = 'STAGE_CLEAR';
     this.audio.playVictory();
@@ -810,6 +829,7 @@ export class Game {
   }
 
   triggerVictory() {
+    this.settleAttemptCoins('screen-victory');
     this.persistRunHighScore();
     this.state = 'VICTORY';
     this.audio.playVictory();
@@ -820,6 +840,7 @@ export class Game {
   }
 
   triggerGameOver() {
+    this.settleAttemptCoins('screen-gameover');
     this.persistRunHighScore();
     this.state = 'GAMEOVER';
     this.audio.playGameOver();
@@ -829,6 +850,25 @@ export class Game {
     setTimeout(() => {
       this.ui.showScreen('gameover');
     }, 1000);
+  }
+
+  settleAttemptCoins(screenId) {
+    const attempt = this.currencyAttempt;
+    if (!attempt) return;
+    if (!attempt.result) {
+      attempt.result = this.isDevSession ? { coins: 0, saved: true }
+        : this.playerProfile.creditAttempt(attempt.id, Math.max(0, this.score - attempt.startScore));
+    }
+    const screen = document.getElementById(screenId);
+    if (!screen) return;
+    let message = screen.querySelector('.attempt-coins');
+    if (!message) {
+      message = document.createElement('p');
+      message.className = 'attempt-coins';
+      screen.querySelector('.game-stats').after(message);
+    }
+    message.textContent = this.isDevSession ? 'SESSÃO DEV · SEM MOEDAS'
+      : `+${attempt.result.coins} MOEDAS · ${attempt.result.saved ? 'SALDO SALVO' : 'SÓ NESTA SESSÃO — FALHA AO SALVAR'}`;
   }
 
   persistRunHighScore() {

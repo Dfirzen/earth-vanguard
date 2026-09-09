@@ -1,5 +1,8 @@
-const PROFILE_VERSION = 3;
-const PROFILE_STORAGE_KEY = 'earth_vanguard_profile_v3';
+import { scoreToCoins, upgradePrice } from './economy.js';
+
+const PROFILE_VERSION = 4;
+const PROFILE_STORAGE_KEY = 'earth_vanguard_profile_v4';
+const PREVIOUS_PROFILE_STORAGE_KEY = 'earth_vanguard_profile_v3';
 const LEGACY_PROGRESS_KEY = 'earth_vanguard_progress_v2';
 const LEGACY_STAGE_KEY = 'earth_vanguard_unlocked_stage';
 const LEGACY_HIGH_SCORE_KEY = 'earth_vanguard_highscore';
@@ -35,6 +38,8 @@ export function createDefaultProfile() {
   return {
     version: PROFILE_VERSION,
     currency: 0,
+    rewardedAttempts: [],
+    globalUpgrades: { primary: 0, missiles: 0, emp: 0, shield: 0 },
     selectedShip: DEFAULT_SHIP_ID,
     lastSelection: {
       worldId: 1,
@@ -135,6 +140,9 @@ export function sanitizeProfile(value) {
   return {
     version: PROFILE_VERSION,
     currency: toSafeInteger(source.currency, 0),
+    rewardedAttempts: Array.isArray(source.rewardedAttempts)
+      ? [...new Set(source.rewardedAttempts.filter(id => typeof id === 'string' && id.length > 0 && id.length <= 100))] : [],
+    globalUpgrades: sanitizeGlobalUpgrades(source.globalUpgrades),
     selectedShip: typeof source.selectedShip === 'string' && source.selectedShip
       ? source.selectedShip
       : DEFAULT_SHIP_ID,
@@ -149,6 +157,11 @@ export function sanitizeProfile(value) {
       highScore: toSafeInteger(stats.highScore, 0)
     }
   };
+}
+
+function sanitizeGlobalUpgrades(value) {
+  const source = isObject(value) ? value : {};
+  return Object.fromEntries(UPGRADE_KEYS.map(key => [key, toSafeInteger(source[key], 0)]));
 }
 
 function migrateLegacyProgress(progress, profile) {
@@ -185,7 +198,8 @@ export class PlayerProfile {
   }
 
   load() {
-    const stored = this.readJson(PROFILE_STORAGE_KEY);
+    // Retain v3 unchanged as a migration backup, including when v4 cannot be saved.
+    const stored = this.readJson(PROFILE_STORAGE_KEY) || this.readJson(PREVIOUS_PROFILE_STORAGE_KEY);
     if (stored) {
       const profile = sanitizeProfile(stored);
       this.write(profile);
@@ -261,6 +275,36 @@ export class PlayerProfile {
 
   getData() {
     return clone(this.profile);
+  }
+
+  // One set for the player, independent of selectedShip. No purchase API yet.
+  getGlobalUpgrades() {
+    return clone(this.profile.globalUpgrades);
+  }
+
+  purchaseGlobalUpgrade(key, expectedLevel) {
+    if (!UPGRADE_KEYS.includes(key)) return { ok: false, reason: 'invalid' };
+    const level = this.profile.globalUpgrades[key];
+    if (expectedLevel !== level) return { ok: false, reason: 'stale' };
+    const price = upgradePrice(key, level);
+    if (price === null) return { ok: false, reason: 'limit' };
+    if (this.profile.currency < price) return { ok: false, reason: 'funds' };
+    const next = clone(this.profile);
+    next.currency -= price;
+    next.globalUpgrades[key]++;
+    // A failed write must not spend coins or grant an unsaved level.
+    if (!this.write(next)) return { ok: false, reason: 'storage' };
+    this.profile = next;
+    return { ok: true, level: level + 1, price };
+  }
+
+  creditAttempt(attemptId, points) {
+    if (typeof attemptId !== 'string' || !attemptId || attemptId.length > 100
+      || this.profile.rewardedAttempts.includes(attemptId)) return { coins: 0, duplicate: true, saved: true };
+    const coins = Math.min(scoreToCoins(points), Number.MAX_SAFE_INTEGER - this.profile.currency);
+    this.profile.currency += coins;
+    this.profile.rewardedAttempts.push(attemptId);
+    return { coins, duplicate: false, saved: this.save() };
   }
 
   getWorldProgress(worldId = 1) {

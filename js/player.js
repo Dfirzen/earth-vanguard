@@ -1,6 +1,7 @@
 import { Bullet } from './bullet.js';
 import { getDefaultShip } from './ships/shipRegistry.js';
 import { getShipWeaponHandler } from './ships/weaponRegistry.js';
+import { primaryDamageMultiplier, missileDamage, shieldDuration, empDamage } from './progression/upgradeEffects.js';
 
 /**
  * Entidade do Jogador (Player)
@@ -40,6 +41,9 @@ export class Player {
     // Sistema de POWER (1 a 5, onde 5 é OVERDRIVE)
     this.power = 1;
     this.maxPower = 5;
+    this.primaryUpgradeLevel = 0;
+    this.missileUpgradeLevel = 0;
+    this.empUpgradeLevel = 0;
 
     // Disparo Automático Contínuo
     this.shootTimer = 0;
@@ -56,7 +60,7 @@ export class Player {
         name: 'Energy Shield',
         maxCooldown: 15.0,
         cooldown: 0,
-        activeDuration: 4.0,
+        activeDuration: shieldDuration(0),
         activeTimer: 0,
         ready: true
       },
@@ -183,9 +187,15 @@ export class Player {
    * Disparo de arma delegando a execução ao WeaponRegistry sem condicionais acopladas
    */
   fireAutoWeapon(bullets) {
+    const firstNewBullet = bullets.length;
     const mult = this.getBulletSpeedMultiplier();
     const handler = getShipWeaponHandler(this.shipConfig?.id);
     handler(this, bullets, mult, this.power, this.isOverdrive());
+    const damageMultiplier = primaryDamageMultiplier(this.primaryUpgradeLevel);
+    for (let i = firstNewBullet; i < bullets.length; i++) {
+      bullets[i].damage *= damageMultiplier;
+      bullets[i].primaryDamageMultiplier = damageMultiplier;
+    }
   }
 
   updateSkills(dt, input, bullets, particleSystem, enemies, boss, audioManager = null) {
@@ -239,14 +249,18 @@ export class Player {
     }
 
     // Causa dano controlado em área a todos os inimigos visíveis
-    for (const enemy of enemies) {
+    // Reward callbacks may append a Carrier. Do not hit a newly spawned enemy in this pulse.
+    for (const enemy of enemies.slice()) {
       if (enemy.active) {
-        enemy.takeDamage(3, particleSystem);
+        const destroyed = enemy.takeDamage(empDamage(this.empUpgradeLevel), particleSystem);
+        if (destroyed) this.onEnemyDefeated?.(enemy);
       }
     }
 
     if (boss && boss.active) {
-      boss.takeDamage(6, particleSystem);
+      const beforeHp = boss.hp;
+      boss.takeDamage(empDamage(this.empUpgradeLevel, true), particleSystem);
+      this.onBossDamage?.(boss, beforeHp);
     }
   }
 
@@ -263,7 +277,7 @@ export class Player {
         vy,
         width: 8,
         height: 16,
-        damage: 3,
+        damage: missileDamage(this.missileUpgradeLevel),
         isPlayer: true,
         type: 'missile',
         homing: true

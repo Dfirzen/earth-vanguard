@@ -26,7 +26,7 @@ class MemoryStorage {
   }
 }
 
-test('cria e persiste um perfil v3 padrão', () => {
+test('cria e persiste um perfil v4 padrão', () => {
   const storage = new MemoryStorage();
   const profile = new PlayerProfile(storage);
   const data = profile.getData();
@@ -34,6 +34,7 @@ test('cria e persiste um perfil v3 padrão', () => {
   assert.equal(data.version, PLAYER_PROFILE_VERSION);
   assert.equal(data.campaign[1].sideAUnlockedStage, 1);
   assert.equal(data.selectedShip, 'vanguard_blue');
+  assert.deepEqual(data.globalUpgrades, { primary: 0, missiles: 0, emp: 0, shield: 0 });
   assert.ok(storage.getItem(PLAYER_PROFILE_STORAGE_KEY));
 });
 
@@ -128,4 +129,48 @@ test('continua funcional quando storage não está disponível', () => {
   assert.equal(profile.getUnlockedStage(1), 1);
   assert.equal(profile.unlockStage(1, 2), true);
   assert.equal(profile.getUnlockedStage(1), 2);
+});
+
+test('migra v3 preservando saldo, campanha, seleção, recorde e backup sem ativar upgrades antigos', () => {
+  const old = { version: 3, currency: 456, selectedShip: 'cherry_blossom',
+    campaign: { 1: { sideAUnlockedStage: 5, sideBUnlocked: true, sideBUnlockedStage: 2,
+      ratings: { A: { 1: 4 }, B: {} }, highScores: { A: { 1: 800 }, B: {} } } },
+    lastSelection: { worldId: 1, side: 'B', stage: 2 }, stats: { highScore: 12345 },
+    upgrades: { cherry_blossom: { primary: 3, missiles: 2, emp: 1, shield: 4 } } };
+  const raw = JSON.stringify(old);
+  const storage = new MemoryStorage({ earth_vanguard_profile_v3: raw });
+  const p = new PlayerProfile(storage);
+  const data = p.getData();
+  assert.equal(data.version, 4);
+  assert.equal(data.currency, old.currency);
+  assert.equal(data.selectedShip, old.selectedShip);
+  assert.deepEqual(data.campaign, old.campaign);
+  assert.deepEqual(data.lastSelection, old.lastSelection);
+  assert.deepEqual(data.stats, old.stats);
+  assert.deepEqual(data.upgrades.cherry_blossom, old.upgrades.cherry_blossom);
+  assert.deepEqual(p.getGlobalUpgrades(), { primary: 0, missiles: 0, emp: 0, shield: 0 });
+  assert.equal(storage.getItem('earth_vanguard_profile_v3'), raw);
+  assert.deepEqual(new PlayerProfile(storage).getData(), data);
+});
+
+test('níveis globais sobrevivem ao reload e troca de nave sem limitar a cinco melhorias', () => {
+  const storage = new MemoryStorage({ [PLAYER_PROFILE_STORAGE_KEY]: JSON.stringify({
+    globalUpgrades: { primary: 12, missiles: '6.8', emp: -1, shield: 'invalid', unknown: 99 }
+  }) });
+  const p = new PlayerProfile(storage);
+  const expected = { primary: 12, missiles: 6, emp: 0, shield: 0 };
+  assert.deepEqual(p.getGlobalUpgrades(), expected);
+  const copy = p.getGlobalUpgrades(); copy.primary = 999;
+  p.setSelectedShip('cherry_blossom');
+  assert.deepEqual(new PlayerProfile(storage).getGlobalUpgrades(), expected);
+});
+
+test('falha ao gravar migração não remove v3 e mantém perfil utilizável', () => {
+  const storage = new MemoryStorage({ earth_vanguard_profile_v3: JSON.stringify({currency: 42}) });
+  storage.setItem = () => { throw new Error('quota'); };
+  const p = new PlayerProfile(storage);
+  assert.equal(p.getData().currency, 42);
+  assert.equal(p.getGlobalUpgrades().primary, 0);
+  assert.ok(storage.getItem('earth_vanguard_profile_v3'));
+  assert.equal(storage.getItem(PLAYER_PROFILE_STORAGE_KEY), null);
 });
