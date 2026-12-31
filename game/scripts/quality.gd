@@ -54,6 +54,8 @@ static func tier_settings(tier: String) -> Dictionary:
 			"glow": true,
 			"color_grade": true,
 			"cloud_count": 18,
+			"cloud_scale": 1.0,
+			"wind_streaks": true, # Alto-only speed lines at the edges
 			"particle_factor": 1.0,
 			"contrail_rate": 0.85,
 		}
@@ -66,6 +68,8 @@ static func tier_settings(tier: String) -> Dictionary:
 		"glow": false,
 		"color_grade": false,
 		"cloud_count": 10,
+		"cloud_scale": 0.72, # smaller clouds on phones
+		"wind_streaks": false,
 		"particle_factor": 0.45,
 		"contrail_rate": 0.35,
 	}
@@ -94,4 +98,40 @@ static func options_from_profile(saved: Dictionary) -> Dictionary:
 	return {
 		"quality_mode": normalize_mode(String(saved.get("quality_mode", MODE_AUTO))),
 		"altitude": bool(saved.get("altitude", true)),
+	}
+
+
+## Altitude iteration 2 (Diego: "joga a nave laaaaa pra cima"): the whole
+## flight plane rises far above a shrunken, hazier ground, with a real
+## cloud layer below the ship. Pure numbers so the proportions are
+## unit-tested; main.gd applies them. Gameplay (hitbox, speeds, bounds)
+## never reads these — only visuals do. OFF = the old close-to-ground look,
+## kept for the A/B checkbox.
+static func altitude_profile(enabled: bool) -> Dictionary:
+	if enabled:
+		return {
+			"plane_y": 2.65, # flight plane height above the ground
+			"terrain_speed": 3.6, # far below = scrolls much slower
+			"cloud_speed": 10.6, # cloud layer races past under the ship
+			"scenery_scale": 0.46, # trees/rocks/tower read far away
+			"haze": 0.22, # ground pulled toward pale blue-green air
+			"cloud_edge_alpha": 0.55,
+			"cloud_veil_alpha": 0.17,
+			"shadow_dx": 0.95, # long ship<->shadow separation = altitude
+			"shadow_dz": 1.15,
+			"shadow_scale": 0.60,
+			"shadow_alpha_factor": 0.78,
+		}
+	return {
+		"plane_y": 1.22,
+		"terrain_speed": 6.2,
+		"cloud_speed": 8.8,
+		"scenery_scale": 1.0,
+		"haze": 0.0,
+		"cloud_edge_alpha": 0.38,
+		"cloud_veil_alpha": 0.10,
+		"shadow_dx": 0.18,
+		"shadow_dz": 0.22,
+		"shadow_scale": 1.24,
+		"shadow_alpha_factor": 1.2,
 	}

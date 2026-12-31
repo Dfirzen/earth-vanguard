@@ -12,11 +12,20 @@ is built procedurally from colored boxes in code: no binary assets.
 ## Altitude pass + graphics quality
 
 Diego's feedback on the slice screenshots was that the ship flew too close
-to the treetops. The altitude pass separates the planes: the ground scrolls
-slower under a pale haze, translucent voxel clouds drift on a faster
-intermediate plane (edges/corners; the center only gets faint veils), the
-ship flies higher with a smaller, fainter, offset soft shadow, wingtip
-contrails and banking. Clouds fade automatically when the boss is up or
+to the treetops — and after the first altitude pass, that a still image
+still had no sense of height ("joga a nave laaaaa pra cima"). Altitude
+iteration 2 makes the separation dramatic and readable in a screenshot:
+the whole flight plane rises from y 1.22 to **2.65**, scenery shrinks to
+**46%** (a tree canopy goes from ~1.5 units tall next to a 2.1-wide ship
+to ~0.7, and the river narrows from 1.55 to 0.92), the ground scrolls at
+3.6 instead of 6.2 under stronger haze, and a real cloud deck of big
+fluffy voxel clusters passes **below** the ship at 10.6 (edges/corners,
+some sliding under the wings; the center only gets faint veils). The
+ship's shadow lands on the ground far below and far offset (0.95/1.15,
+60% size, 78% alpha), contrails are longer, and Alto adds wind streaks
+at the edges. Gameplay is untouched: hitbox, bullet/enemy speeds and
+playfield bounds never read the altitude profile. Clouds fade
+automatically when the boss is up or
 enemy bullets get dense — if a bullet could hide behind a cloud, the cloud
 is wrong. Enemy bullets fly above the cloud plane and always win the depth
 test.

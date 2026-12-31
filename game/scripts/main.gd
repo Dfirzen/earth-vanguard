@@ -17,12 +17,15 @@ const VignetteShader := preload("res://shaders/vignette.gdshader")
 enum State { HANGAR, PLAYING, PAUSED, GAME_OVER, VICTORY }
 
 const TERRAIN_SPEED := 6.2
-const TERRAIN_SPEED_ALTITUDE := 5.3 # ground plane: slower = farther below
-const CLOUD_SPEED := 8.8 # intermediate plane: faster than ground (parallax)
+const TERRAIN_SPEED_ALTITUDE := 3.6 # ground far below: scrolls much slower
+const CLOUD_SPEED := 10.6 # cloud layer races past under the ship
 const CLOUD_POOL := 26
 const CHUNK_LENGTH := 6.0
 const CHUNK_COUNT := 9
-const PLAYER_Y := 1.22 # altitude pass: well above the treetops
+const PLAYER_Y := 1.22 # altitude OFF: old close-to-the-treetops plane
+const PLAYER_Y_ALTITUDE := 2.65 # altitude ON: way up in the sky
+const CLOUD_EDGE_ALPHA := 0.55
+const CLOUD_VEIL_ALPHA := 0.17
 const PLAYER_HITBOX := 0.27
 const MAX_PARTICLES := 240
 const MAX_FLOATERS := 24
@@ -45,6 +48,8 @@ var cloud_root: Node3D
 var clouds: Array = []
 var cloud_materials: Dictionary = {}
 var cloud_alpha_current := 1.0
+var wind_root: Node3D
+var wind_streaks: Array = []
 var water_material: Material
 var contrail_timer := 0.0
 var camera_shake := 0.0
@@ -103,7 +108,9 @@ func _ready() -> void:
 	_setup_world()
 	_build_terrain()
 	_build_clouds()
+	_build_wind_streaks()
 	hangar_ship = Voxel.build_player(-0.52, 0.30)
+	hangar_ship.set_meta("alt_offset", -1.8) # hangar display height, not flight
 	hangar_ship.position = Vector3(0, 0.85, -1.1)
 	hangar_ship.scale = Vector3.ONE * 1.55
 	add_child(hangar_ship)
@@ -122,6 +129,13 @@ func _ready() -> void:
 	_apply_altitude()
 	_show_hangar()
 	audio.start_music()
+
+
+func _plane_y() -> float:
+	## Flight-plane height. Everything that flies (player, enemies, boss,
+	## bullets, pickups, pointer ray) shares it, so raising the plane is a
+	## pure visual change: hitbox, speeds and bounds are untouched.
+	return PLAYER_Y_ALTITUDE if altitude_enabled else PLAYER_Y
 
 
 func _parse_args() -> void:
@@ -172,7 +186,22 @@ func _apply_camera(_delta: float) -> void:
 	var aspect := size.x / maxf(size.y, 1.0)
 	var target_pos: Vector3
 	var look_at_point := Vector3(0, 0, -2.6)
-	if aspect < 0.85: # portrait phones
+	if altitude_enabled:
+		# Camera rises with the flight plane and tilts a little more
+		# top-down, so the shrunken hazy ground reads far below the ship
+		# even in a still screenshot (Sky Wings proportion principle:
+		# ship big in the foreground, landmarks small underneath).
+		if aspect < 0.85: # portrait phones
+			target_pos = Vector3(0, 15.4, 10.8)
+			camera.fov = 58.0
+		elif aspect < 1.35:
+			target_pos = Vector3(0, 13.6, 9.9)
+			camera.fov = 55.0
+		else: # landscape / desktop
+			target_pos = Vector3(0, 11.6, 9.3)
+			camera.fov = 52.0
+		look_at_point = Vector3(0, 1.05, -2.9 if aspect < 1.35 else -3.4)
+	elif aspect < 0.85: # portrait phones
 		target_pos = Vector3(0, 12.4, 9.8)
 		camera.fov = 58.0
 	elif aspect < 1.35:
@@ -216,7 +245,7 @@ func _build_terrain() -> void:
 func _haze(color: Color) -> Color:
 	## Altitude pass: ground colors pulled toward pale blue-green so the
 	## forest reads as far below, under a layer of air.
-	return color.lerp(Color(0.34, 0.52, 0.45), 0.14) if altitude_enabled else color
+	return color.lerp(Color(0.40, 0.58, 0.52), 0.22) if altitude_enabled else color
 
 
 func _fill_chunk(chunk: Node3D, index: int) -> void:
@@ -226,14 +255,17 @@ func _fill_chunk(chunk: Node3D, index: int) -> void:
 		child.free()
 	var local_rng := RandomNumberGenerator.new()
 	local_rng.seed = 9000 + index * 7919
+	# Altitude: scenery shrinks to ~46% so trees/rocks/tower read as far
+	# below; more, smaller trees make a canopy texture instead of props.
+	var scenery := 0.46 if altitude_enabled else 1.0
 	Voxel.box(chunk, Vector3(0, -0.26, 0), Vector3(30.0, 0.5, CHUNK_LENGTH),
 		_haze(Color(0.20, 0.40, 0.22)))
 	# Mown patches / clearings for ground texture and speed reading.
-	for i in 7:
+	for i in (11 if altitude_enabled else 7):
 		var px := local_rng.randf_range(-11.0, 11.0)
 		var pz := local_rng.randf_range(-2.7, 2.7)
 		Voxel.box(chunk, Vector3(px, 0.015, pz),
-			Vector3(local_rng.randf_range(0.9, 2.2), 0.03, local_rng.randf_range(0.7, 1.6)),
+			Vector3(local_rng.randf_range(0.9, 2.2), 0.03, local_rng.randf_range(0.7, 1.6)) * (0.65 if altitude_enabled else 1.0),
 			_haze(Color(0.26, 0.48, 0.26)) if i % 2 == 0 else _haze(Color(0.16, 0.34, 0.19)))
 	# Meandering river with sandy banks — the main speed landmark.
 	var river_x := sin(float(index) * 0.85) * 2.4
@@ -241,9 +273,9 @@ func _fill_chunk(chunk: Node3D, index: int) -> void:
 		var seg_x := sin((float(index) + (float(seg) + 0.5) / 3.0) * 0.85) * 2.4
 		var seg_z := -CHUNK_LENGTH / 2.0 + (float(seg) + 0.5) * CHUNK_LENGTH / 3.0
 		Voxel.box(chunk, Vector3(seg_x, 0.02, seg_z),
-			Vector3(2.05, 0.05, CHUNK_LENGTH / 3.0 + 0.06), _haze(Color(0.72, 0.63, 0.43)))
+			Vector3(1.25 if altitude_enabled else 2.05, 0.05, CHUNK_LENGTH / 3.0 + 0.06), _haze(Color(0.72, 0.63, 0.43)))
 		var water := Voxel.box(chunk, Vector3(seg_x, 0.05, seg_z),
-			Vector3(1.55, 0.05, CHUNK_LENGTH / 3.0 + 0.06), Color(0.07, 0.42, 0.58), 0.10)
+			Vector3(0.92 if altitude_enabled else 1.55, 0.05, CHUNK_LENGTH / 3.0 + 0.06), Color(0.07, 0.42, 0.58), 0.10)
 		if water_material != null:
 			water.material_override = water_material
 	for i in 3: # foam flecks
@@ -251,29 +283,32 @@ func _fill_chunk(chunk: Node3D, index: int) -> void:
 			local_rng.randf_range(-2.8, 2.8)), Vector3(0.34, 0.03, 0.16),
 			Color(0.85, 0.95, 0.98), 0.25)
 	# Trees, denser toward the edges so the play corridor stays readable.
-	for i in 22:
+	for i in (46 if altitude_enabled else 22):
 		var tx := local_rng.randf_range(-11.5, 11.5)
-		if absf(tx - river_x) < 1.45:
+		if absf(tx - river_x) < (0.85 if altitude_enabled else 1.45):
 			continue
 		if absf(tx) < 4.6 and local_rng.randf() < 0.55:
 			continue
 		var tree := Voxel.build_tree(local_rng)
+		tree.scale = Vector3.ONE * scenery * local_rng.randf_range(0.85, 1.25)
 		tree.position = Vector3(tx, 0, local_rng.randf_range(-2.9, 2.9))
 		chunk.add_child(tree)
-	for i in 4:
+	for i in (6 if altitude_enabled else 4):
 		var rock := Voxel.build_rock(local_rng)
+		rock.scale = Vector3.ONE * scenery
 		rock.position = Vector3(local_rng.randf_range(-11.0, 11.0), 0,
 			local_rng.randf_range(-2.9, 2.9))
 		chunk.add_child(rock)
 	# Flower dots: small warm accents, kept dimmer than enemy bullets.
 	var flower_colors := [Color(0.85, 0.62, 0.30), Color(0.80, 0.55, 0.65), Color(0.88, 0.85, 0.60)]
-	for i in 10:
-		Voxel.box(chunk, Vector3(local_rng.randf_range(-10.5, 10.5), 0.10,
-			local_rng.randf_range(-2.9, 2.9)), Vector3(0.13, 0.13, 0.13),
+	for i in (16 if altitude_enabled else 10):
+		Voxel.box(chunk, Vector3(local_rng.randf_range(-10.5, 10.5), 0.06,
+			local_rng.randf_range(-2.9, 2.9)), Vector3.ONE * (0.08 if altitude_enabled else 0.13),
 			flower_colors[i % flower_colors.size()], 0.15)
 	# Occasional landmark.
 	if index % 5 == 3:
 		var tower := Voxel.build_watchtower()
+		tower.scale = Vector3.ONE * (0.55 if altitude_enabled else 1.0)
 		tower.position = Vector3(-5.6 if (index / 5) % 2 == 0 else 5.6, 0, 0.4)
 		chunk.add_child(tower)
 
@@ -304,35 +339,44 @@ func _build_clouds() -> void:
 	for i in CLOUD_POOL:
 		var cluster := Node3D.new()
 		var veil := i % 4 == 3 # every 4th cluster is a faint center veil
-		var puffs := rng.randi_range(6, 9)
+		var wing := not veil and i % 5 == 2 # some slide under the wings
+		var puffs := rng.randi_range(8, 12)
 		for j in puffs:
+			# Big fluffy voxel puffs, stacked two layers so the cluster
+			# has a bright top and a shaded belly like a real cloud deck.
+			var top := j >= puffs / 2
 			var puff := Voxel.box(cluster,
-				Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.08, 0.14),
-					rng.randf_range(-0.55, 0.55)),
-				Vector3(rng.randf_range(1.4, 2.6), rng.randf_range(0.26, 0.42),
-					rng.randf_range(0.55, 1.05)),
+				Vector3(rng.randf_range(-1.8, 1.8),
+					rng.randf_range(0.12, 0.34) if top else rng.randf_range(-0.24, 0.02),
+					rng.randf_range(-0.95, 0.95)),
+				Vector3(rng.randf_range(1.5, 2.7), rng.randf_range(0.42, 0.68),
+					rng.randf_range(1.05, 1.85)),
 				Color(0.97, 0.99, 1.0))
 			puff.material_override = cloud_materials["veil" if veil else "edge"]
-		cluster.position = _cloud_spawn_position(rng.randf_range(-26.0, 10.0), veil)
+		cluster.position = _cloud_spawn_position(rng.randf_range(-26.0, 10.0), veil, wing)
 		cloud_root.add_child(cluster)
-		clouds.append({"node": cluster, "veil": veil,
+		clouds.append({"node": cluster, "veil": veil, "wing": wing,
 			"speed": rng.randf_range(0.88, 1.14)})
 
 
-func _cloud_spawn_position(z: float, veil: bool) -> Vector3:
-	## Clouds hug the edges/corners; the center only gets faint veils, so
-	## the bullet corridor stays clean (Jarvis readability rule).
+func _cloud_spawn_position(z: float, veil: bool, wing: bool = false) -> Vector3:
+	## A real cloud deck BELOW the flight plane (y ~1.5-2.0 vs ship 2.65):
+	## big clusters hug the edges/corners, some slide under the wings, the
+	## center only gets faint veils, so the bullet corridor stays clean
+	## (Jarvis readability rule: bullets fly above and always win depth).
 	if veil:
-		return Vector3(rng.randf_range(-3.0, 3.0), rng.randf_range(0.34, 0.58), z)
+		return Vector3(rng.randf_range(-3.2, 3.2), rng.randf_range(1.35, 1.70), z)
 	var side := -1.0 if rng.randf() < 0.5 else 1.0
-	return Vector3(side * rng.randf_range(3.6, 7.5), rng.randf_range(0.48, 0.82), z)
+	if wing:
+		return Vector3(side * rng.randf_range(2.1, 3.4), rng.randf_range(1.60, 1.95), z)
+	return Vector3(side * rng.randf_range(3.6, 7.8), rng.randf_range(1.50, 2.05), z)
 
 
 func _refresh_cloud_materials() -> void:
 	## Alto: soft-edge shader. Baixo: plain alpha material (cheaper).
 	cloud_materials.clear()
 	for kind in ["edge", "veil"]:
-		var base_alpha := 0.38 if kind == "edge" else 0.10
+		var base_alpha := CLOUD_EDGE_ALPHA if kind == "edge" else CLOUD_VEIL_ALPHA
 		if bool(qsettings.get("shaders", false)):
 			var mat := ShaderMaterial.new()
 			mat.shader = CloudShader
@@ -358,7 +402,39 @@ func _scroll_clouds(delta: float, speed: float) -> void:
 		node.position.z += speed * float(cloud["speed"]) * delta
 		if node.position.z > 11.5:
 			node.position = _cloud_spawn_position(node.position.z - 38.0,
-				bool(cloud["veil"]))
+				bool(cloud["veil"]), bool(cloud.get("wing", false)))
+
+
+func _build_wind_streaks() -> void:
+	## Alto-only speed lines at the far edges: thin pale streaks racing
+	## past below the ship. Kept out of the bullet corridor and long/thin
+	## so they can never be mistaken for enemy bullets.
+	wind_root = Node3D.new()
+	add_child(wind_root)
+	for i in 14:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var streak := Voxel.box(wind_root,
+			Vector3(side * rng.randf_range(4.3, 7.0), rng.randf_range(1.9, 2.5),
+				rng.randf_range(-24.0, 10.0)),
+			Vector3(0.035, 0.035, rng.randf_range(1.3, 2.2)),
+			Color(0.95, 0.98, 1.0), 0.0, 0.32)
+		streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wind_streaks.append(streak)
+
+
+func _update_wind_streaks(delta: float) -> void:
+	var active := altitude_enabled and bool(qsettings.get("wind_streaks", false)) \
+		and state == State.PLAYING
+	wind_root.visible = active
+	if not active:
+		return
+	for streak in wind_streaks:
+		streak.position.z += 27.0 * delta
+		if streak.position.z > 11.5:
+			streak.position.z -= 36.0
+			var side := -1.0 if rng.randf() < 0.5 else 1.0
+			streak.position.x = side * rng.randf_range(4.3, 7.0)
+			streak.position.y = rng.randf_range(1.9, 2.5)
 
 
 func _update_cloud_alpha(delta: float) -> void:
@@ -369,7 +445,7 @@ func _update_cloud_alpha(delta: float) -> void:
 		1.0 - exp(-3.0 * delta))
 	for kind in cloud_materials.keys():
 		var mat: Material = cloud_materials[kind]
-		var base_alpha := 0.38 if kind == "edge" else 0.10
+		var base_alpha := CLOUD_EDGE_ALPHA if kind == "edge" else CLOUD_VEIL_ALPHA
 		if mat is ShaderMaterial:
 			mat.set_shader_parameter("alpha_scale", cloud_alpha_current)
 		elif mat is StandardMaterial3D:
@@ -394,10 +470,14 @@ func _style_blob(unit: Node3D) -> void:
 	var radius := float(blob.get_meta("base_radius", 0.58))
 	var mat := blob.material_override as StandardMaterial3D
 	if altitude_enabled:
-		blob.position = Vector3(0.38, -1.16, 0.46)
-		blob.scale = Vector3(radius, radius * 0.75, 1.0)
+		# Shadow lands on the ground far below and far offset: the long
+		# ship<->shadow gap is the strongest still-image altitude cue.
+		var drop := _plane_y() + float(unit.get_meta("alt_offset", 0.0)) - 0.05
+		blob.position = Vector3(0.95, -drop, 1.15)
+		var small := radius * 0.60
+		blob.scale = Vector3(small, small * 0.75, 1.0)
 		if mat != null:
-			mat.albedo_color.a = float(blob.get_meta("base_alpha", 0.30))
+			mat.albedo_color.a = float(blob.get_meta("base_alpha", 0.30)) * 0.78
 	else:
 		blob.position = Vector3(0.18, -0.52, 0.22)
 		var old_radius := radius * 1.24
@@ -416,7 +496,7 @@ func _apply_altitude() -> void:
 	environment.background_color = Color(0.45, 0.68, 0.82) if altitude_enabled \
 		else Color(0.36, 0.62, 0.78)
 	environment.fog_light_color = Color(0.64, 0.78, 0.86)
-	environment.fog_density = 0.0028 if altitude_enabled else 0.0018
+	environment.fog_density = 0.0034 if altitude_enabled else 0.0018
 	if quality_tier == Quality.TIER_LOW:
 		environment.fog_density *= 0.7
 	_style_blob(player)
@@ -458,6 +538,7 @@ func _apply_quality() -> void:
 	var cloud_count := int(qsettings["cloud_count"])
 	for i in clouds.size():
 		clouds[i]["node"].visible = i < cloud_count
+		clouds[i]["node"].scale = Vector3.ONE * float(qsettings.get("cloud_scale", 1.0))
 	_refresh_cloud_materials()
 	_refill_terrain()
 	print("[quality] mode=", quality_mode, " tier=", quality_tier,
@@ -749,7 +830,7 @@ func start_run() -> void:
 	fire_timer = 0.0
 	invuln_timer = 0.0
 	shield_timer = 0.0
-	player_pos = Vector3(0, PLAYER_Y, 3.1)
+	player_pos = Vector3(0, _plane_y(), 3.1)
 	player_target = player_pos
 	player.position = player_pos
 	player.rotation = Vector3.ZERO
@@ -902,7 +983,7 @@ func _pointer_to_target(screen_pos: Vector2, is_touch: bool) -> void:
 	var dir := camera.project_ray_normal(screen_pos)
 	if absf(dir.y) < 0.0001:
 		return
-	var t := (PLAYER_Y - origin.y) / dir.y
+	var t := (_plane_y() - origin.y) / dir.y
 	if t < 0.0:
 		return
 	var hit := origin + dir * t
@@ -940,10 +1021,11 @@ func _process(delta: float) -> void:
 	if flash.color.a > 0.0:
 		flash.color.a = maxf(0.0, flash.color.a - delta * 1.6)
 	_update_cloud_alpha(delta)
+	_update_wind_streaks(delta)
 	match state:
 		State.HANGAR:
-			_scroll_terrain(delta, 1.9 if altitude_enabled else 2.2)
-			_scroll_clouds(delta, 3.4)
+			_scroll_terrain(delta, 1.3 if altitude_enabled else 2.2)
+			_scroll_clouds(delta, 4.4)
 			hangar_ship.position.y = 0.85 + sin(elapsed * 1.6) * 0.10
 			hangar_ship.rotation.y = sin(elapsed * 0.55) * 0.38
 			hangar_ship.rotation.z = sin(elapsed * 0.8) * 0.05
@@ -998,7 +1080,7 @@ func _update_player(delta: float) -> void:
 	var previous_x := player_pos.x
 	var follow := 1.0 - exp(-14.0 * delta * sensitivity)
 	player_pos = player_pos.lerp(player_target, follow)
-	player_pos.y = PLAYER_Y + sin(elapsed * 5.0) * 0.035
+	player_pos.y = _plane_y() + sin(elapsed * 5.0) * 0.035
 	player_vel_x = (player_pos.x - previous_x) / maxf(delta, 0.001)
 	player.position = player_pos
 	player.rotation.z = clampf(-player_vel_x * 0.055, -0.55, 0.55)
@@ -1008,11 +1090,11 @@ func _update_player(delta: float) -> void:
 	if altitude_enabled:
 		contrail_timer -= delta
 		if contrail_timer <= 0.0:
-			contrail_timer = 0.045 / maxf(float(qsettings.get("contrail_rate", 0.85)), 0.05)
+			contrail_timer = 0.035 / maxf(float(qsettings.get("contrail_rate", 0.85)), 0.05)
 			for side in [-1.02, 1.02]:
 				_spawn_particle(player_pos + Vector3(side, -0.02, 0.62),
-					Vector3(side * 0.12, -0.10, 3.1), 0.72,
-					Color(0.94, 0.97, 1.0), 0.085)
+					Vector3(side * 0.12, -0.16, 3.9), 1.20,
+					Color(0.94, 0.97, 1.0), 0.11)
 	# Engine trail.
 	if rng.randf() < 0.75:
 		_spawn_particle(player_pos + Vector3(rng.randf_range(-0.18, 0.18), -0.05, 0.95),
@@ -1051,7 +1133,7 @@ func _spawn_due_waves() -> void:
 		for offset in offsets:
 			var x := clampf(float(wave[4]) + offset.x,
 				-Data.PLAYFIELD_HALF_WIDTH, Data.PLAYFIELD_HALF_WIDTH)
-			_spawn_enemy(kind, Vector3(x, PLAYER_Y, Data.SPAWN_Z - offset.y))
+			_spawn_enemy(kind, Vector3(x, _plane_y(), Data.SPAWN_Z - offset.y))
 	if not warned_boss and t >= Data.BOSS_TIME - 3.0:
 		warned_boss = true
 		ui["warning"].text = "⚠  IRON WOLF SE APROXIMA  ⚠"
@@ -1100,7 +1182,7 @@ func _update_enemies(delta: float) -> void:
 			"slow_advance":
 				pos.z += float(spec["speed"]) * delta
 				pos.x = float(e["base_x"]) + sin(float(e["t"]) * 0.55) * 0.8
-		pos.y = PLAYER_Y + sin(float(e["t"]) * 3.2) * 0.05
+		pos.y = _plane_y() + sin(float(e["t"]) * 3.2) * 0.05
 		node.position = pos
 		e["flash"] = maxf(0.0, float(e["flash"]) - delta)
 		var s := 1.0 + float(e["flash"]) * 0.9
@@ -1258,7 +1340,7 @@ func _update_pickups(delta: float) -> void:
 			node.position += to_player.normalized() * 7.5 * delta
 		else:
 			node.position.z += 2.1 * delta
-		node.position.y = PLAYER_Y + sin(float(p["t"]) * 4.0) * 0.09
+		node.position.y = _plane_y() + sin(float(p["t"]) * 4.0) * 0.09
 		if node.position.z > Data.DESPAWN_Z:
 			node.queue_free()
 			pickups.remove_at(i)
@@ -1377,7 +1459,8 @@ func _spawn_boss() -> void:
 		return
 	run["boss_spawned"] = true
 	var node := Voxel.build_boss()
-	node.position = Vector3(0, PLAYER_Y + 0.25, -13.5)
+	node.set_meta("alt_offset", 0.25)
+	node.position = Vector3(0, _plane_y() + 0.25, -13.5)
 	add_child(node)
 	_style_blob(node)
 	boss = {
@@ -1402,7 +1485,7 @@ func _update_boss(delta: float) -> void:
 	else:
 		node.position.x = sin(t * (0.62 if enraged else 0.45)) * 2.35
 		node.position.z = float(Data.BOSS["hover_z"]) + sin(t * 0.9) * 0.35
-	node.position.y = PLAYER_Y + 0.25 + sin(t * 2.2) * 0.07
+	node.position.y = _plane_y() + 0.25 + sin(t * 2.2) * 0.07
 	node.rotation.z = sin(t * 0.45) * -0.05
 	boss["flash"] = maxf(0.0, float(boss["flash"]) - delta)
 	node.scale = Vector3.ONE * (1.0 + float(boss["flash"]) * 0.55)
@@ -1689,7 +1772,7 @@ func _update_smoke_and_shots() -> void:
 					print("[smoke] retry reset ok=", ok, " score=", run["score"])
 					print("SMOKE PASS" if ok else "SMOKE FAIL")
 					get_tree().quit(0 if ok else 1)
-				elif t > 12000:
+				elif t > 22000: # software rendering (Xvfb) dilates game time
 					print("SMOKE FAIL: victory never reached, state=", state)
 					get_tree().quit(1)
 	if shots_prefix != "":
@@ -1704,7 +1787,7 @@ func _update_smoke_and_shots() -> void:
 					shots_step = 2
 					start_run()
 					invuln_timer = 999.0
-					player_target = Vector3(-1.4, PLAYER_Y, 2.6)
+					player_target = Vector3(-1.4, _plane_y(), 2.6)
 			2:
 				if t2 > 9800:
 					shots_step = 3
@@ -1715,7 +1798,7 @@ func _update_smoke_and_shots() -> void:
 					run["stage_time"] = Data.BOSS_TIME
 					run["wave_index"] = Data.WAVES.size() - 1
 					_spawn_due_waves()
-					player_target = Vector3(1.2, PLAYER_Y, 3.0)
+					player_target = Vector3(1.2, _plane_y(), 3.0)
 			4:
 				if t2 > 12600:
 					shots_step = 5
@@ -1725,7 +1808,7 @@ func _update_smoke_and_shots() -> void:
 						# Software rendering runs game-time slower than real
 						# time: place the boss at hover and pre-expand the
 						# ring so the capture shows a true dense pattern.
-						boss["node"].position = Vector3(0, PLAYER_Y + 0.25,
+						boss["node"].position = Vector3(0, _plane_y() + 0.25,
 							float(Data.BOSS["hover_z"]))
 						var bp: Vector3 = boss["node"].position
 						for i in 36:

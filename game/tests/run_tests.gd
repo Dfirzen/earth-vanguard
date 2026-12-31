@@ -163,5 +163,28 @@ func _initialize() -> void:
 	check(Quality.options_from_profile({"quality_mode": "x"})["quality_mode"] == "auto",
 		"corrupt saved quality mode sanitized")
 
+	# Altitude iteration 2: dramatic separation, readable in a still.
+	var alt_on := Quality.altitude_profile(true)
+	var alt_off := Quality.altitude_profile(false)
+	check(float(alt_on["plane_y"]) > float(alt_off["plane_y"]) * 2.0,
+		"altitude ON flight plane is more than twice as high")
+	check(float(alt_on["terrain_speed"]) < float(alt_off["terrain_speed"]) * 0.65,
+		"altitude ON ground scrolls much slower (far below)")
+	check(float(alt_on["cloud_speed"]) > float(alt_on["terrain_speed"]) * 2.0,
+		"cloud layer races past far faster than the ground")
+	check(float(alt_on["scenery_scale"]) < 0.55,
+		"altitude ON scenery shrinks below 55% (far below)")
+	check(float(alt_on["haze"]) > 0.2, "altitude ON ground is hazier")
+	check(float(alt_on["shadow_dx"]) > float(alt_off["shadow_dx"]) * 3.0
+		and float(alt_on["shadow_dz"]) > float(alt_off["shadow_dz"]) * 3.0,
+		"altitude ON shadow is far offset from the ship")
+	check(float(alt_on["shadow_scale"]) < float(alt_off["shadow_scale"]) * 0.6
+		and float(alt_on["shadow_alpha_factor"]) < float(alt_off["shadow_alpha_factor"]),
+		"altitude ON shadow is smaller and fainter")
+	check(bool(high["wind_streaks"]) and not bool(low["wind_streaks"]),
+		"wind streaks are Alto-only")
+	check(float(low["cloud_scale"]) < float(high["cloud_scale"]),
+		"Baixo clouds are smaller than Alto clouds")
+
 	print("RESULT: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
