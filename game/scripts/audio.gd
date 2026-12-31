@@ -133,7 +133,7 @@ func play(name: String, volume_db: float = -6.0) -> void:
 ## Music tracks: "menu" (hangar), "forest" (stage), "boss" (Iron Wolf).
 ## Real files live in res://audio/<track>.ogg|.mp3 and loop; missing
 ## files fall back to the synth placeholder. Crossfade ~0.9s.
-const MUSIC_VOLUME_DB := -11.0 # file tracks sit under the SFX
+const MUSIC_VOLUME_DB := -7.0 # Mureka tracks normalized to -14 LUFS; sit under SFX
 const SYNTH_VOLUME_DB := -17.0
 
 

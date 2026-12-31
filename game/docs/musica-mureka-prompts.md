@@ -1,9 +1,22 @@
-# Música do Earth Vanguard — prompts do Mureka (rascunho para aprovação)
+# Música do Earth Vanguard — prompts do Mureka (geradas e integradas)
 
-> **Nada foi gerado ainda.** Cada prompt abaixo espera a aprovação do Diego
-> antes de qualquer geração no Mureka (regra do projeto: ele aprova o
-> prompt, gera-se uma vez, baixam-se as duas versões em MP3).
-> Enquanto isso, o jogo usa um loop sintetizado placeholder (`scripts/audio.gd`).
+> **Status (2026-12-31): geradas e integradas no APK v3.** Diego aprovou
+> e autorizou a geração; as 3 faixas foram geradas no Mureka (Custom,
+> Instrumental, V9.5, prompts exatos abaixo, uma geração por faixa, duas
+> versões baixadas em MP3 cada), custando **90 Gold no total** (saldo
+> 3930 → 3840). As versões **v1** entraram no jogo como
+> `audio/menu.ogg`, `audio/forest.ogg` e `audio/boss.ogg`; as **v2**
+> ficam guardadas fora do repo (`~/workspace/earth-vanguard-music/`)
+> para o Diego ouvir e trocar depois se preferir — o veredito dele sobre
+> as faixas ainda está pendente.
+>
+> Durações originais: menu v1 3:04 / v2 3:00; floresta v1 2:54 / v2
+> 2:38; boss v1 2:32 / v2 2:54. Edição das v1: silêncio de cabeça/cauda
+> cortado, loop limpo com crossfade de 2s da cauda sobre o início,
+> loudness normalizado a −14 LUFS (true peak ≤ −1,5 dBTP), OGG Vorbis
+> q5 (~160 kbps), loops finais de 2:59 / 2:49 / 2:29. Crossfade
+> menu → fase → boss → menu em `scripts/audio.gd`, música abaixo dos
+> SFX, com fallback sintetizado se um arquivo faltar.
 >
 > Direção: trilha original, clima arcade anos 80 / synthwave, melodias
 > próprias — inspirada no *espírito* dos shmups clássicos, sem copiar
@@ -40,9 +53,9 @@ key original riff, alarm-like synth stabs, metallic percussion, feeling of
 facing a giant mechanical wolf, loopable, no vocals, no lyrics
 ```
 
-## Próximos passos (depois da aprovação)
+## Próximos passos
 
-1. Gerar as 3 faixas no Mureka (Custom, Instrumental), baixar os MP3s.
-2. Editar loops limpos, converter para OGG e ligar no `audio.gd`
-   (menu → fase → boss, com transição no aviso do boss).
-3. Repetir o processo por mundo, um de cada vez, conforme os mundos nascem.
+1. Diego ouvir as v1 no jogo (APK v3) e as v2 guardadas; trocar alguma
+   faixa se preferir a outra versão.
+2. Repetir o processo por mundo, um de cada vez, conforme os mundos
+   nascem — sempre com o Diego aprovando o prompt antes de gerar.

@@ -116,9 +116,10 @@ godot --path game --resolution 720x1280 -- --shots=/tmp/earth-vanguard
   changes belong here. Opening waves teach one pattern at a time.
 - `scripts/voxel.gd` — procedural voxel models (ship, enemies, Iron Wolf,
   trees, watchtower) from shared box meshes/materials.
-- `scripts/audio.gd` — synthesized placeholder SFX + loop. Real soundtrack
-  will be original Mureka tracks; draft prompts awaiting Diego's approval
-  are in `docs/musica-mureka-prompts.md`. Nothing was generated yet.
+- `scripts/audio.gd` — synthesized SFX + music player. Soundtrack is the
+  original Mureka tracks in `audio/` (menu/forest/boss OGG loops, crossfade
+  between states, synth fallback if a file is missing); prompts and status
+  in `docs/musica-mureka-prompts.md`.
 - `scripts/quality.gd` — quality tiers + cloud-fade rules; pure, unit-tested.
 - `shaders/` — cloud soft-edge, river shimmer, vignette (Alto tier).
 - `tests/run_tests.gd` — headless logic tests (59 checks).
@@ -156,7 +157,19 @@ semitransparentes, com anel radial de cooldown), **ritmo ~15–20% mais
 rápido** (scroll, inimigos, balas e timeline 66s→58s até o boss, abertura
 ainda gentil) e **rio contínuo** (segmentos rotacionados unindo pontos
 exatos da curva, chunks reciclados continuando a sequência de índices —
-sem quebras nas emendas). Música: hooks prontos em `audio/` (menu/forest/
-boss com crossfade e fallback sintetizado); faixas Mureka entram quando
-geradas. APK v2: `EarthVanguard-v2.apk`, versionName 0.2.0 / versionCode
-2, mesma chave de assinatura do v1 (instala por cima).
+sem quebras nas emendas). APK v2: `EarthVanguard-v2.apk`, versionName
+0.2.0 / versionCode 2, mesma chave de assinatura do v1 (instala por cima).
+
+## APK v3 (música do Mureka, 2026-12-31)
+
+Trilha original gerada no Mureka (Custom, Instrumental, V9.5, prompts
+aprovados em `docs/musica-mureka-prompts.md`, 90 Gold no total) e
+integrada: `audio/menu.ogg` ("Hangar da Vanguarda"), `audio/forest.ogg`
+("Rio Verde") e `audio/boss.ogg` ("Iron Wolf"), versões v1 de cada
+faixa; as v2 ficam guardadas fora do repo para o Diego trocar depois se
+quiser. Edição: silêncio de cabeça/cauda cortado, loop limpo com
+crossfade de 2s da cauda sobre o início, loudness normalizado a
+−14 LUFS (true peak ≤ −1,5 dBTP), OGG Vorbis q5 (~160 kbps). Crossfade
+menu → fase → boss → menu em `scripts/audio.gd`, música abaixo dos SFX.
+APK v3: `EarthVanguard-v3.apk`, versionName 0.3.0 / versionCode 3, mesma
+chave (instala por cima do v2).
