@@ -4,10 +4,44 @@ Vertical voxel shoot-'em-up. This folder is the from-zero reboot approved in
 `docs/reboot/PROPOSTA-REBOOT.md`; the legacy Canvas game in the repo root is
 untouched.
 
-**Current checkpoint: vertical slice** — hangar, World 1 Forest stage
-(~70 s + mini-boss), one ship (Vanguard), 5 enemy types, abilities, pickups,
-pause/game over/victory, local high score. Everything is built procedurally
-from colored boxes in code: no binary assets.
+**Current checkpoint: vertical slice + altitude pass** — hangar, World 1
+Forest stage (~70 s + mini-boss), one ship (Vanguard), 5 enemy types,
+abilities, pickups, pause/game over/victory, local high score. Everything
+is built procedurally from colored boxes in code: no binary assets.
+
+## Altitude pass + graphics quality
+
+Diego's feedback on the slice screenshots was that the ship flew too close
+to the treetops. The altitude pass separates the planes: the ground scrolls
+slower under a pale haze, translucent voxel clouds drift on a faster
+intermediate plane (edges/corners; the center only gets faint veils), the
+ship flies higher with a smaller, fainter, offset soft shadow, wingtip
+contrails and banking. Clouds fade automatically when the boss is up or
+enemy bullets get dense — if a bullet could hide behind a cloud, the cloud
+is wrong. Enemy bullets fly above the cloud plane and always win the depth
+test.
+
+Compare A/B in the hangar with the **Nuvens (altitude)** checkbox, or from
+the terminal: `-- --altitude=off` vs `-- --altitude=on` (screenshot mode
+uses a fixed seed, so both captures show the same scene).
+
+Quality lives in the hangar too (**Qualidade**), persists, and defaults to
+**Automático**: Alto on desktop, Baixo on phone/web-phone.
+
+| | Alto (PC) | Baixo (celular) |
+|---|---|---|
+| Anti-aliasing | MSAA 4x | off |
+| Shadows | directional (trees/tower/rocks cast) | blob/contact only |
+| Ambient occlusion | fake AO: contact discs + canopy gradient | off |
+| Shaders | cloud soft-edge, river shimmer, vignette | plain materials |
+| Glow / color grade | on | off |
+| Clouds / particles | 18 clusters, full particles | 10 clusters, 45% particles |
+
+Honest note on AO: the project uses Godot's **Compatibility** renderer
+because it is the only one that exports to Web and runs on weak Android
+phones. Compatibility has no SSAO (Forward+ only), and switching would
+lose the Web export, so Alto uses the fake-AO recipe above plus real
+directional shadows. It reads as occlusion without breaking universality.
 
 ## Run it (Diego / Hermes, Bazzite)
 
@@ -39,8 +73,8 @@ godot --path game
 W is reserved for the shield, so keyboard flight is A/S/D + arrows — no key
 ever does two jobs (the old version's help screen contradicted itself here).
 
-Sensitivity and mute live in the hangar and persist between runs, together
-with the high score (`user://profile.cfg`).
+Sensitivity, mute, quality and the altitude toggle live in the hangar and
+persist between runs, together with the high score (`user://profile.cfg`).
 
 ## Tests
 
@@ -57,7 +91,8 @@ the boss, checks retry fully resets score/hearts/power/coins):
 godot --headless --path game -- --smoke
 ```
 
-Screenshots (hangar/gameplay/boss) under Xvfb or a real display:
+Screenshots (hangar/gameplay/boss + dense-bullet boss) under Xvfb or a
+real display; combine with `--quality=alto|baixo` and `--altitude=on|off`:
 
 ```sh
 godot --path game --resolution 720x1280 -- --shots=/tmp/earth-vanguard
@@ -75,7 +110,9 @@ godot --path game --resolution 720x1280 -- --shots=/tmp/earth-vanguard
 - `scripts/audio.gd` — synthesized placeholder SFX + loop. Real soundtrack
   will be original Mureka tracks; draft prompts awaiting Diego's approval
   are in `docs/musica-mureka-prompts.md`. Nothing was generated yet.
-- `tests/run_tests.gd` — headless logic tests (39 checks).
+- `scripts/quality.gd` — quality tiers + cloud-fade rules; pure, unit-tested.
+- `shaders/` — cloud soft-edge, river shimmer, vignette (Alto tier).
+- `tests/run_tests.gd` — headless logic tests (59 checks).
 
 ## Exports
 

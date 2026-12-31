@@ -9,13 +9,20 @@ const Logic := preload("res://scripts/logic.gd")
 const Data := preload("res://scripts/data.gd")
 const Voxel := preload("res://scripts/voxel.gd")
 const AudioScript := preload("res://scripts/audio.gd")
+const Quality := preload("res://scripts/quality.gd")
+const CloudShader := preload("res://shaders/cloud.gdshader")
+const WaterShader := preload("res://shaders/water.gdshader")
+const VignetteShader := preload("res://shaders/vignette.gdshader")
 
 enum State { HANGAR, PLAYING, PAUSED, GAME_OVER, VICTORY }
 
 const TERRAIN_SPEED := 6.2
+const TERRAIN_SPEED_ALTITUDE := 5.3 # ground plane: slower = farther below
+const CLOUD_SPEED := 8.8 # intermediate plane: faster than ground (parallax)
+const CLOUD_POOL := 26
 const CHUNK_LENGTH := 6.0
 const CHUNK_COUNT := 9
-const PLAYER_Y := 0.62
+const PLAYER_Y := 1.22 # altitude pass: well above the treetops
 const PLAYER_HITBOX := 0.27
 const MAX_PARTICLES := 240
 const MAX_FLOATERS := 24
@@ -24,8 +31,22 @@ var state: int = State.HANGAR
 var run: Dictionary = Logic.new_run_state()
 var high_score := 0
 var sensitivity := 1.0
+var quality_mode: String = Quality.MODE_AUTO
+var quality_tier: String = Quality.TIER_HIGH
+var qsettings: Dictionary = {}
+var altitude_enabled := true
+var cli_quality := ""
+var cli_altitude := -1 # -1 = no CLI override, 0 = off, 1 = on
 
 var camera: Camera3D
+var environment: Environment
+var sun: DirectionalLight3D
+var cloud_root: Node3D
+var clouds: Array = []
+var cloud_materials: Dictionary = {}
+var cloud_alpha_current := 1.0
+var water_material: Material
+var contrail_timer := 0.0
 var camera_shake := 0.0
 var audio: Node
 var rng := RandomNumberGenerator.new()
@@ -70,10 +91,19 @@ var shots_started_ms := 0
 
 func _ready() -> void:
 	rng.randomize()
+	_parse_args()
 	_load_profile()
+	if cli_quality != "":
+		quality_mode = Quality.normalize_mode(cli_quality)
+	if cli_altitude >= 0:
+		altitude_enabled = cli_altitude == 1
+	quality_tier = Quality.resolve_tier(quality_mode, _platform_features())
+	qsettings = Quality.tier_settings(quality_tier)
+	Voxel.fake_ao_enabled = bool(qsettings["fake_ao"])
 	_setup_world()
 	_build_terrain()
-	hangar_ship = Voxel.build_player()
+	_build_clouds()
+	hangar_ship = Voxel.build_player(-0.52, 0.30)
 	hangar_ship.position = Vector3(0, 0.85, -1.1)
 	hangar_ship.scale = Vector3.ONE * 1.55
 	add_child(hangar_ship)
@@ -88,9 +118,10 @@ func _ready() -> void:
 	_build_ui()
 	get_viewport().size_changed.connect(_apply_responsive)
 	_apply_responsive()
+	_apply_quality()
+	_apply_altitude()
 	_show_hangar()
 	audio.start_music()
-	_parse_args()
 
 
 func _parse_args() -> void:
@@ -101,12 +132,17 @@ func _parse_args() -> void:
 		elif arg.begins_with("--shots="):
 			shots_prefix = arg.trim_prefix("--shots=")
 			shots_started_ms = Time.get_ticks_msec()
+			rng.seed = 20261231 # deterministic A/B captures
+		elif arg.begins_with("--quality="):
+			cli_quality = arg.trim_prefix("--quality=")
+		elif arg.begins_with("--altitude="):
+			cli_altitude = 1 if arg.trim_prefix("--altitude=") == "on" else 0
 
 
 # --------------------------------------------------------------------- world
 func _setup_world() -> void:
 	var env := WorldEnvironment.new()
-	var environment := Environment.new()
+	environment = Environment.new()
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color(0.36, 0.62, 0.78)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -118,7 +154,7 @@ func _setup_world() -> void:
 	env.environment = environment
 	add_child(env)
 
-	var sun := DirectionalLight3D.new()
+	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52, -28, 0)
 	sun.light_energy = 1.15
 	sun.shadow_enabled = true
@@ -177,30 +213,39 @@ func _build_terrain() -> void:
 		chunk_counter += 1
 
 
+func _haze(color: Color) -> Color:
+	## Altitude pass: ground colors pulled toward pale blue-green so the
+	## forest reads as far below, under a layer of air.
+	return color.lerp(Color(0.34, 0.52, 0.45), 0.14) if altitude_enabled else color
+
+
 func _fill_chunk(chunk: Node3D, index: int) -> void:
+	chunk.set_meta("index", index)
 	for child in chunk.get_children():
 		chunk.remove_child(child)
 		child.free()
 	var local_rng := RandomNumberGenerator.new()
 	local_rng.seed = 9000 + index * 7919
 	Voxel.box(chunk, Vector3(0, -0.26, 0), Vector3(30.0, 0.5, CHUNK_LENGTH),
-		Color(0.20, 0.40, 0.22))
+		_haze(Color(0.20, 0.40, 0.22)))
 	# Mown patches / clearings for ground texture and speed reading.
 	for i in 7:
 		var px := local_rng.randf_range(-11.0, 11.0)
 		var pz := local_rng.randf_range(-2.7, 2.7)
 		Voxel.box(chunk, Vector3(px, 0.015, pz),
 			Vector3(local_rng.randf_range(0.9, 2.2), 0.03, local_rng.randf_range(0.7, 1.6)),
-			Color(0.26, 0.48, 0.26) if i % 2 == 0 else Color(0.16, 0.34, 0.19))
+			_haze(Color(0.26, 0.48, 0.26)) if i % 2 == 0 else _haze(Color(0.16, 0.34, 0.19)))
 	# Meandering river with sandy banks — the main speed landmark.
 	var river_x := sin(float(index) * 0.85) * 2.4
 	for seg in 3:
 		var seg_x := sin((float(index) + (float(seg) + 0.5) / 3.0) * 0.85) * 2.4
 		var seg_z := -CHUNK_LENGTH / 2.0 + (float(seg) + 0.5) * CHUNK_LENGTH / 3.0
 		Voxel.box(chunk, Vector3(seg_x, 0.02, seg_z),
-			Vector3(2.05, 0.05, CHUNK_LENGTH / 3.0 + 0.06), Color(0.72, 0.63, 0.43))
-		Voxel.box(chunk, Vector3(seg_x, 0.05, seg_z),
+			Vector3(2.05, 0.05, CHUNK_LENGTH / 3.0 + 0.06), _haze(Color(0.72, 0.63, 0.43)))
+		var water := Voxel.box(chunk, Vector3(seg_x, 0.05, seg_z),
 			Vector3(1.55, 0.05, CHUNK_LENGTH / 3.0 + 0.06), Color(0.07, 0.42, 0.58), 0.10)
+		if water_material != null:
+			water.material_override = water_material
 	for i in 3: # foam flecks
 		Voxel.box(chunk, Vector3(river_x + local_rng.randf_range(-0.5, 0.5), 0.09,
 			local_rng.randf_range(-2.8, 2.8)), Vector3(0.34, 0.03, 0.16),
@@ -240,6 +285,185 @@ func _scroll_terrain(delta: float, speed: float) -> void:
 			chunk.position.z -= CHUNK_LENGTH * CHUNK_COUNT
 			_fill_chunk(chunk, chunk_counter)
 			chunk_counter += 1
+
+
+# ------------------------------------------------------- altitude and quality
+func _platform_features() -> Array:
+	var features: Array = []
+	for tag in ["windows", "linux", "macos", "android", "ios", "web",
+			"web_android", "web_ios", "mobile", "pc"]:
+		if OS.has_feature(tag):
+			features.append(tag)
+	return features
+
+
+func _build_clouds() -> void:
+	cloud_root = Node3D.new()
+	add_child(cloud_root)
+	_refresh_cloud_materials()
+	for i in CLOUD_POOL:
+		var cluster := Node3D.new()
+		var veil := i % 4 == 3 # every 4th cluster is a faint center veil
+		var puffs := rng.randi_range(6, 9)
+		for j in puffs:
+			var puff := Voxel.box(cluster,
+				Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.08, 0.14),
+					rng.randf_range(-0.55, 0.55)),
+				Vector3(rng.randf_range(1.4, 2.6), rng.randf_range(0.26, 0.42),
+					rng.randf_range(0.55, 1.05)),
+				Color(0.97, 0.99, 1.0))
+			puff.material_override = cloud_materials["veil" if veil else "edge"]
+		cluster.position = _cloud_spawn_position(rng.randf_range(-26.0, 10.0), veil)
+		cloud_root.add_child(cluster)
+		clouds.append({"node": cluster, "veil": veil,
+			"speed": rng.randf_range(0.88, 1.14)})
+
+
+func _cloud_spawn_position(z: float, veil: bool) -> Vector3:
+	## Clouds hug the edges/corners; the center only gets faint veils, so
+	## the bullet corridor stays clean (Jarvis readability rule).
+	if veil:
+		return Vector3(rng.randf_range(-3.0, 3.0), rng.randf_range(0.34, 0.58), z)
+	var side := -1.0 if rng.randf() < 0.5 else 1.0
+	return Vector3(side * rng.randf_range(3.6, 7.5), rng.randf_range(0.48, 0.82), z)
+
+
+func _refresh_cloud_materials() -> void:
+	## Alto: soft-edge shader. Baixo: plain alpha material (cheaper).
+	cloud_materials.clear()
+	for kind in ["edge", "veil"]:
+		var base_alpha := 0.38 if kind == "edge" else 0.10
+		if bool(qsettings.get("shaders", false)):
+			var mat := ShaderMaterial.new()
+			mat.shader = CloudShader
+			mat.set_shader_parameter("albedo", Color(0.97, 0.99, 1.0, base_alpha))
+			mat.set_shader_parameter("alpha_scale", cloud_alpha_current)
+			cloud_materials[kind] = mat
+		else:
+			cloud_materials[kind] = Voxel.material(
+				Color(0.97, 0.99, 1.0), 0.0, base_alpha * cloud_alpha_current)
+	for cloud in clouds:
+		var mat: Material = cloud_materials["veil" if cloud["veil"] else "edge"]
+		for puff in cloud["node"].get_children():
+			puff.material_override = mat
+
+
+func _scroll_clouds(delta: float, speed: float) -> void:
+	if not altitude_enabled:
+		return
+	for cloud in clouds:
+		var node: Node3D = cloud["node"]
+		if not node.visible:
+			continue
+		node.position.z += speed * float(cloud["speed"]) * delta
+		if node.position.z > 11.5:
+			node.position = _cloud_spawn_position(node.position.z - 38.0,
+				bool(cloud["veil"]))
+
+
+func _update_cloud_alpha(delta: float) -> void:
+	## Boss up or bullets dense -> clouds fade out of the way automatically.
+	var target := Quality.cloud_opacity_factor(not boss.is_empty(),
+		enemy_bullets.size()) if altitude_enabled else 0.0
+	cloud_alpha_current = lerpf(cloud_alpha_current, target,
+		1.0 - exp(-3.0 * delta))
+	for kind in cloud_materials.keys():
+		var mat: Material = cloud_materials[kind]
+		var base_alpha := 0.38 if kind == "edge" else 0.10
+		if mat is ShaderMaterial:
+			mat.set_shader_parameter("alpha_scale", cloud_alpha_current)
+		elif mat is StandardMaterial3D:
+			# Shared cached material: duplicate once so fading clouds does
+			# not fade every other user of the same color/alpha.
+			if not mat.has_meta("cloud_owned"):
+				mat = mat.duplicate()
+				mat.set_meta("cloud_owned", true)
+				cloud_materials[kind] = mat
+				for cloud in clouds:
+					if ("veil" if cloud["veil"] else "edge") == kind:
+						for puff in cloud["node"].get_children():
+							puff.material_override = mat
+			mat.albedo_color.a = base_alpha * cloud_alpha_current
+
+
+func _style_blob(unit: Node3D) -> void:
+	## A/B altitude: ON = small/faint/far shadow; OFF = old slice shadow.
+	var blob := unit.get_node_or_null("BlobShadow") as MeshInstance3D
+	if blob == null:
+		return
+	var radius := float(blob.get_meta("base_radius", 0.58))
+	var mat := blob.material_override as StandardMaterial3D
+	if altitude_enabled:
+		blob.position = Vector3(0.38, -1.16, 0.46)
+		blob.scale = Vector3(radius, radius * 0.75, 1.0)
+		if mat != null:
+			mat.albedo_color.a = float(blob.get_meta("base_alpha", 0.30))
+	else:
+		blob.position = Vector3(0.18, -0.52, 0.22)
+		var old_radius := radius * 1.24
+		blob.scale = Vector3(old_radius, old_radius * 0.75, 1.0)
+		if mat != null:
+			mat.albedo_color.a = 0.36
+
+
+func _refill_terrain() -> void:
+	for chunk in terrain_chunks:
+		_fill_chunk(chunk, int(chunk.get_meta("index", 0)))
+
+
+func _apply_altitude() -> void:
+	cloud_root.visible = altitude_enabled
+	environment.background_color = Color(0.45, 0.68, 0.82) if altitude_enabled \
+		else Color(0.36, 0.62, 0.78)
+	environment.fog_light_color = Color(0.64, 0.78, 0.86)
+	environment.fog_density = 0.0028 if altitude_enabled else 0.0018
+	if quality_tier == Quality.TIER_LOW:
+		environment.fog_density *= 0.7
+	_style_blob(player)
+	_style_blob(hangar_ship)
+	for e in enemies:
+		_style_blob(e["node"])
+	if not boss.is_empty():
+		_style_blob(boss["node"])
+	_refill_terrain()
+
+
+func _apply_quality() -> void:
+	## Applies the tier budget from quality.gd. Safe to call live from the
+	## hangar: MSAA/shadows/glow switch immediately, scenery refills once.
+	get_viewport().msaa_3d = int(qsettings["msaa_3d"]) as Viewport.MSAA
+	sun.shadow_enabled = bool(qsettings["directional_shadows"])
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.shadow_blur = 1.2
+	sun.shadow_opacity = 0.55
+	RenderingServer.directional_shadow_atlas_set_size(
+		int(qsettings["shadow_atlas_size"]), false)
+	environment.glow_enabled = bool(qsettings["glow"])
+	environment.glow_intensity = 0.55
+	environment.glow_bloom = 0.06
+	environment.adjustment_enabled = bool(qsettings["color_grade"])
+	environment.adjustment_saturation = 0.97
+	environment.adjustment_contrast = 1.04
+	environment.adjustment_brightness = 1.01
+	if bool(qsettings["shaders"]):
+		if water_material == null:
+			var wm := ShaderMaterial.new()
+			wm.shader = WaterShader
+			water_material = wm
+	else:
+		water_material = null
+	if ui.has("vignette"):
+		ui["vignette"].visible = bool(qsettings["shaders"])
+	Voxel.fake_ao_enabled = bool(qsettings["fake_ao"])
+	var cloud_count := int(qsettings["cloud_count"])
+	for i in clouds.size():
+		clouds[i]["node"].visible = i < cloud_count
+	_refresh_cloud_materials()
+	_refill_terrain()
+	print("[quality] mode=", quality_mode, " tier=", quality_tier,
+		" msaa=", qsettings["msaa_3d"], " shadows=", qsettings["directional_shadows"],
+		" fake_ao=", qsettings["fake_ao"], " shaders=", qsettings["shaders"],
+		" clouds=", cloud_count, " altitude=", altitude_enabled)
 
 
 # ------------------------------------------------------------------------ UI
@@ -303,6 +527,14 @@ func _full_rect(parent: Node) -> Control:
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	var vignette := ColorRect.new()
+	vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vignette_mat := ShaderMaterial.new()
+	vignette_mat.shader = VignetteShader
+	vignette.material = vignette_mat
+	layer.add_child(vignette)
+	ui["vignette"] = vignette
 
 	# --- Hangar ---
 	var hangar := _full_rect(layer)
@@ -352,6 +584,37 @@ func _build_ui() -> void:
 			audio.start_music()
 		_save_profile())
 	ui["mute_btn"] = mute_btn
+	var quality_row := HBoxContainer.new()
+	quality_row.add_theme_constant_override("separation", 10)
+	vbox.add_child(quality_row)
+	_label(quality_row, "Qualidade", 16, Color(0.88, 0.94, 0.98), HORIZONTAL_ALIGNMENT_LEFT)
+	var quality_btn := OptionButton.new()
+	quality_btn.add_item("Automático", 0)
+	quality_btn.add_item("Alto (PC)", 1)
+	quality_btn.add_item("Baixo (celular)", 2)
+	quality_btn.selected = Quality.MODES.find(quality_mode)
+	quality_btn.add_theme_font_size_override("font_size", 16)
+	quality_btn.custom_minimum_size = Vector2(190, 40)
+	quality_btn.item_selected.connect(func(index: int) -> void:
+		quality_mode = Quality.MODES[index]
+		quality_tier = Quality.resolve_tier(quality_mode, _platform_features())
+		qsettings = Quality.tier_settings(quality_tier)
+		_apply_quality()
+		_apply_altitude()
+		_save_profile())
+	quality_row.add_child(quality_btn)
+	ui["quality_btn"] = quality_btn
+	var altitude_check := CheckBox.new()
+	altitude_check.text = "Nuvens (altitude)"
+	altitude_check.button_pressed = altitude_enabled
+	altitude_check.add_theme_font_size_override("font_size", 16)
+	altitude_check.add_theme_color_override("font_color", Color(0.88, 0.94, 0.98))
+	altitude_check.toggled.connect(func(pressed: bool) -> void:
+		altitude_enabled = pressed
+		_apply_altitude()
+		_save_profile())
+	quality_row.add_child(altitude_check)
+	ui["altitude_check"] = altitude_check
 	var controls := _label(vbox,
 		"PC: mouse ou A/S/D + setas · Q EMP · W escudo · E mísseis · P pausa\n" +
 		"Celular: arraste o dedo (a nave voa acima dele) e toque nas habilidades",
@@ -434,9 +697,10 @@ func _apply_responsive() -> void:
 	subtitle.position = Vector2(0, 92)
 	subtitle.size = Vector2(w, 30)
 	var panel: PanelContainer = ui["hangar_panel"]
-	var panel_w := minf(560.0, w - 32.0)
+	var panel_w := minf(620.0, w - 32.0)
 	panel.size = Vector2(panel_w, 0)
-	panel.position = Vector2((w - panel_w) / 2.0, h - 352.0)
+	var panel_h := panel.get_combined_minimum_size().y
+	panel.position = Vector2((w - panel_w) / 2.0, maxf(132.0, h - panel_h - 20.0))
 	# HUD corners with safe margins; nothing sits under another element.
 	ui["score"].position = Vector2(18, 12)
 	ui["score"].size = Vector2(300, 34)
@@ -571,6 +835,12 @@ func _load_profile() -> void:
 		high_score = int(cfg.get_value("profile", "high_score", 0))
 		sensitivity = clampf(float(cfg.get_value("options", "sensitivity", 1.0)), 0.6, 1.6)
 		ui["muted"] = bool(cfg.get_value("options", "muted", false))
+		var graphics := Quality.options_from_profile({
+			"quality_mode": cfg.get_value("options", "quality_mode", Quality.MODE_AUTO),
+			"altitude": cfg.get_value("options", "altitude", true),
+		})
+		quality_mode = graphics["quality_mode"]
+		altitude_enabled = graphics["altitude"]
 
 
 func _save_profile() -> void:
@@ -578,6 +848,9 @@ func _save_profile() -> void:
 	cfg.set_value("profile", "high_score", high_score)
 	cfg.set_value("options", "sensitivity", sensitivity)
 	cfg.set_value("options", "muted", audio.muted if audio else false)
+	var graphics := Quality.options_to_profile(quality_mode, altitude_enabled)
+	cfg.set_value("options", "quality_mode", graphics["quality_mode"])
+	cfg.set_value("options", "altitude", graphics["altitude"])
 	cfg.save("user://profile.cfg")
 
 
@@ -666,17 +939,22 @@ func _process(delta: float) -> void:
 	var flash: ColorRect = ui["flash"]
 	if flash.color.a > 0.0:
 		flash.color.a = maxf(0.0, flash.color.a - delta * 1.6)
+	_update_cloud_alpha(delta)
 	match state:
 		State.HANGAR:
-			_scroll_terrain(delta, 2.2)
+			_scroll_terrain(delta, 1.9 if altitude_enabled else 2.2)
+			_scroll_clouds(delta, 3.4)
 			hangar_ship.position.y = 0.85 + sin(elapsed * 1.6) * 0.10
 			hangar_ship.rotation.y = sin(elapsed * 0.55) * 0.38
 			hangar_ship.rotation.z = sin(elapsed * 0.8) * 0.05
 		State.PLAYING:
-			_scroll_terrain(delta, TERRAIN_SPEED)
+			_scroll_terrain(delta,
+				TERRAIN_SPEED_ALTITUDE if altitude_enabled else TERRAIN_SPEED)
+			_scroll_clouds(delta, CLOUD_SPEED)
 			_update_run(delta)
 		State.GAME_OVER, State.VICTORY:
 			_scroll_terrain(delta, 1.2)
+			_scroll_clouds(delta, 2.0)
 			_update_particles(delta)
 			_update_floaters(delta)
 	_update_smoke_and_shots()
@@ -725,6 +1003,16 @@ func _update_player(delta: float) -> void:
 	player.position = player_pos
 	player.rotation.z = clampf(-player_vel_x * 0.055, -0.55, 0.55)
 	player.rotation.y = clampf(-player_vel_x * 0.03, -0.3, 0.3)
+	# Wingtip contrails (altitude pass): thin white vapor lines that
+	# stretch behind the ship and sell speed + height.
+	if altitude_enabled:
+		contrail_timer -= delta
+		if contrail_timer <= 0.0:
+			contrail_timer = 0.045 / maxf(float(qsettings.get("contrail_rate", 0.85)), 0.05)
+			for side in [-1.02, 1.02]:
+				_spawn_particle(player_pos + Vector3(side, -0.02, 0.62),
+					Vector3(side * 0.12, -0.10, 3.1), 0.72,
+					Color(0.94, 0.97, 1.0), 0.085)
 	# Engine trail.
 	if rng.randf() < 0.75:
 		_spawn_particle(player_pos + Vector3(rng.randf_range(-0.18, 0.18), -0.05, 0.95),
@@ -777,6 +1065,7 @@ func _spawn_enemy(kind: String, pos: Vector3) -> void:
 	var node := Voxel.build_enemy(kind)
 	node.position = pos
 	add_child(node)
+	_style_blob(node)
 	enemies.append({
 		"node": node, "kind": kind, "hp": float(spec["hp"]),
 		"max_hp": float(spec["hp"]), "t": rng.randf_range(0.0, TAU),
@@ -978,7 +1267,7 @@ func _update_pickups(delta: float) -> void:
 # ------------------------------------------------------------------ particles
 func _spawn_particle(pos: Vector3, vel: Vector3, life: float, color: Color,
 		size: float) -> void:
-	if particles.size() >= MAX_PARTICLES:
+	if particles.size() >= int(MAX_PARTICLES * float(qsettings.get("particle_factor", 1.0))):
 		return
 	var node := Node3D.new()
 	Voxel.box(node, Vector3.ZERO, Vector3.ONE * size, color, 1.1)
@@ -1090,6 +1379,7 @@ func _spawn_boss() -> void:
 	var node := Voxel.build_boss()
 	node.position = Vector3(0, PLAYER_Y + 0.25, -13.5)
 	add_child(node)
+	_style_blob(node)
 	boss = {
 		"node": node, "hp": float(Data.BOSS["hp"]), "max_hp": float(Data.BOSS["hp"]),
 		"t": 0.0, "attack": 1.6, "pattern": 0, "burst": 0, "burst_timer": 0.0,
@@ -1363,7 +1653,9 @@ func _update_smoke_and_shots() -> void:
 					smoke_step = 1
 					start_run()
 					invuln_timer = 999.0
-					print("[smoke] run started, score=", run["score"])
+					print("[smoke] run started, score=", run["score"],
+						" tier=", quality_tier, " altitude=", altitude_enabled,
+						" cloud_factor_boss=", Quality.cloud_opacity_factor(true, 60))
 			1:
 				if t > 2600:
 					smoke_step = 2
@@ -1425,11 +1717,47 @@ func _update_smoke_and_shots() -> void:
 					_spawn_due_waves()
 					player_target = Vector3(1.2, PLAYER_Y, 3.0)
 			4:
-				if t2 > 13400:
+				if t2 > 12600:
 					shots_step = 5
-					_capture(shots_prefix + "-boss.png")
+					# Dense bullet-hell moment over the clouds: radial ring
+					# + fan, to prove no bullet hides behind a cloud.
+					if not boss.is_empty():
+						# Software rendering runs game-time slower than real
+						# time: place the boss at hover and pre-expand the
+						# ring so the capture shows a true dense pattern.
+						boss["node"].position = Vector3(0, PLAYER_Y + 0.25,
+							float(Data.BOSS["hover_z"]))
+						var bp: Vector3 = boss["node"].position
+						for i in 36:
+							var angle := TAU * float(i) / 36.0
+							_spawn_enemy_bullet(bp + Vector3(sin(angle), 0, cos(angle)) * 1.9,
+								Vector3(sin(angle), 0, cos(angle)) * 3.0)
+						for i in 11:
+							var spread := lerpf(-0.6, 0.6, float(i) / 10.0)
+							_fire_enemy_bullet(bp + Vector3(0, 0, 1.25), spread, 3.9)
+					print("[shots] dense bullets=", enemy_bullets.size(),
+						" cloud_alpha=", cloud_alpha_current,
+						" bullet_visible=", enemy_bullets[0]["node"].visible if enemy_bullets.size() > 0 else false,
+						" bullet_children=", enemy_bullets[0]["node"].get_child_count() if enemy_bullets.size() > 0 else -1,
+						" bullet_scale=", enemy_bullets[0]["node"].scale if enemy_bullets.size() > 0 else Vector3.ZERO,
+						" boss_pos=", boss["node"].position if not boss.is_empty() else Vector3.ZERO)
 			5:
-				if t2 > 14400:
+				if t2 > 13100:
+					shots_step = 6
+					print("[shots] at dense capture bullets=", enemy_bullets.size(),
+						" first=", enemy_bullets[0]["node"].position if enemy_bullets.size() > 0 else Vector3.ZERO,
+						" cloud_alpha=", cloud_alpha_current,
+						" bullet_visible=", enemy_bullets[0]["node"].visible if enemy_bullets.size() > 0 else false,
+						" bullet_children=", enemy_bullets[0]["node"].get_child_count() if enemy_bullets.size() > 0 else -1,
+						" bullet_scale=", enemy_bullets[0]["node"].scale if enemy_bullets.size() > 0 else Vector3.ZERO,
+						" boss_pos=", boss["node"].position if not boss.is_empty() else Vector3.ZERO)
+					_capture(shots_prefix + "-boss-dense.png")
+			6:
+				if t2 > 14600:
+					shots_step = 7
+					_capture(shots_prefix + "-boss.png")
+			7:
+				if t2 > 15600:
 					print("[shots] done")
 					get_tree().quit(0)
 

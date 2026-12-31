@@ -6,6 +6,7 @@ extends SceneTree
 
 const Logic := preload("res://scripts/logic.gd")
 const Data := preload("res://scripts/data.gd")
+const Quality := preload("res://scripts/quality.gd")
 
 var failures := 0
 var checks := 0
@@ -110,6 +111,57 @@ func _initialize() -> void:
 		if String(Data.WAVES[i][1]) != "drone":
 			gentle = false
 	check(gentle, "opening waves teach with drones only")
+
+	# Quality tiers: Automático = Alto on desktop, Baixo on phone/web-phone.
+	check(Quality.resolve_tier("auto", ["windows", "pc"]) == "alto",
+		"auto quality is Alto on desktop")
+	check(Quality.resolve_tier("auto", ["android", "mobile"]) == "baixo",
+		"auto quality is Baixo on Android")
+	check(Quality.resolve_tier("auto", ["web", "web_android"]) == "baixo",
+		"auto quality is Baixo on web phone")
+	check(Quality.resolve_tier("auto", ["web"]) == "alto",
+		"auto quality is Alto on desktop web")
+	check(Quality.resolve_tier("alto", ["android"]) == "alto",
+		"manual Alto wins over platform")
+	check(Quality.resolve_tier("baixo", ["windows"]) == "baixo",
+		"manual Baixo wins over platform")
+	check(Quality.resolve_tier("banana", ["windows"]) == "alto",
+		"unknown quality mode falls back to auto")
+	var high := Quality.tier_settings("alto")
+	var low := Quality.tier_settings("baixo")
+	check(int(high["msaa_3d"]) == 2 and int(low["msaa_3d"]) == 0,
+		"Alto has MSAA 4x, Baixo has AA off")
+	check(bool(high["fake_ao"]) and bool(high["shaders"]) and bool(high["directional_shadows"]),
+		"Alto enables fake AO, shaders and real shadows")
+	check(not bool(low["fake_ao"]) and not bool(low["shaders"]),
+		"Baixo disables fake AO and shaders")
+	check(int(low["cloud_count"]) < int(high["cloud_count"]),
+		"Baixo renders fewer clouds")
+	check(float(low["particle_factor"]) < float(high["particle_factor"]),
+		"Baixo caps particles lower")
+
+	# Altitude pass: clouds fade for boss / dense bullets (readability rule).
+	check(Quality.cloud_opacity_factor(false, 0) == 1.0,
+		"clouds full opacity in calm sky")
+	check(Quality.cloud_opacity_factor(true, 0) <= 0.45,
+		"clouds fade when boss is up")
+	check(Quality.cloud_opacity_factor(false, 60) <= 0.4,
+		"clouds fade under dense bullets")
+	check(Quality.cloud_opacity_factor(true, 120) >= 0.3,
+		"cloud fade has a floor, never fully vanishes mid-fight")
+	check(Quality.cloud_opacity_factor(false, 40) > Quality.cloud_opacity_factor(false, 80),
+		"more bullets, fainter clouds")
+
+	# Graphics options persist through the profile round-trip.
+	var saved := Quality.options_to_profile("baixo", false)
+	var loaded := Quality.options_from_profile(saved)
+	check(loaded["quality_mode"] == "baixo" and loaded["altitude"] == false,
+		"quality + altitude survive profile round-trip")
+	var defaults := Quality.options_from_profile({})
+	check(defaults["quality_mode"] == "auto" and defaults["altitude"] == true,
+		"missing profile defaults to auto + altitude on")
+	check(Quality.options_from_profile({"quality_mode": "x"})["quality_mode"] == "auto",
+		"corrupt saved quality mode sanitized")
 
 	print("RESULT: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

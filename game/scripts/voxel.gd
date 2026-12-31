@@ -7,6 +7,15 @@ extends RefCounted
 
 static var _unit_mesh: BoxMesh = null
 static var _materials: Dictionary = {}
+static var _shadow_texture: GradientTexture2D = null
+
+## Set by main.gd from the quality tier before building scenery.
+## fake_ao: contact-shadow discs under trees/rocks/tower (Compatibility
+## renderer has no SSAO, so this is the ambient-occlusion fake).
+## cast_default: builders of solid objects turn it on so the Alto tier's
+## directional light casts real shadows; ground/clouds/bullets never cast.
+static var fake_ao_enabled := true
+static var cast_default := false
 
 
 static func _mesh() -> BoxMesh:
@@ -44,32 +53,76 @@ static func box(parent: Node3D, pos: Vector3, size: Vector3, color: Color,
 	inst.position = pos
 	inst.scale = size
 	inst.material_override = material(color, emission, alpha)
-	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_default \
+		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(inst)
 	return inst
 
 
-static func blob_shadow(parent: Node3D, radius: float, y: float = -0.52) -> void:
-	## Soft dark ellipse under a flying unit: sells altitude in the tilted view.
+static func _soft_disc_texture() -> GradientTexture2D:
+	if _shadow_texture == null:
+		var gradient := Gradient.new()
+		gradient.set_color(0, Color(0.01, 0.03, 0.02, 1.0))
+		gradient.set_color(1, Color(0.01, 0.03, 0.02, 0.0))
+		_shadow_texture = GradientTexture2D.new()
+		_shadow_texture.gradient = gradient
+		_shadow_texture.fill = GradientTexture2D.FILL_RADIAL
+		_shadow_texture.fill_from = Vector2(0.5, 0.5)
+		_shadow_texture.fill_to = Vector2(0.5, 0.0)
+		_shadow_texture.width = 128
+		_shadow_texture.height = 128
+	return _shadow_texture
+
+
+static func soft_disc(parent: Node3D, pos: Vector3, radius: float,
+		alpha: float, disc_name: String = "") -> MeshInstance3D:
+	## Radial-gradient dark ellipse lying on the ground: blurred contact
+	## shadow. Used as flying-unit blob shadow (altitude cue) and as fake
+	## ambient occlusion under scenery.
 	var inst := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = radius
-	cyl.bottom_radius = radius
-	cyl.height = 0.02
-	cyl.radial_segments = 20
-	inst.mesh = cyl
-	inst.position = Vector3(0.18, y, 0.22)
-	inst.scale = Vector3(1.0, 1.0, 0.72)
-	inst.material_override = material(Color(0.02, 0.05, 0.03), 0.0, 0.34)
+	if disc_name != "":
+		inst.name = disc_name
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.0, 2.0)
+	inst.mesh = quad
+	inst.rotation_degrees = Vector3(-90, 0, 0)
+	inst.position = pos
+	inst.scale = Vector3(radius, radius * 0.75, 1.0)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _soft_disc_texture()
+	mat.albedo_color = Color(1, 1, 1, alpha)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.no_depth_test = false
+	inst.material_override = mat
 	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	inst.set_meta("base_alpha", alpha)
 	parent.add_child(inst)
+	return inst
+
+
+static func blob_shadow(parent: Node3D, radius: float, y: float = -1.16,
+		alpha: float = 0.30) -> void:
+	## Altitude pass: smaller, fainter, more offset than the slice version —
+	## the gap between ship and shadow is what sells height. Named so
+	## main.gd can restyle it for the A/B altitude toggle.
+	var disc := soft_disc(parent, Vector3(0.38, y, 0.46), radius, alpha, "BlobShadow")
+	disc.set_meta("base_radius", radius)
+
+
+static func contact_shadow(parent: Node3D, radius: float) -> void:
+	## Fake AO pool under scenery (Alto tier only, gated by fake_ao_enabled).
+	if fake_ao_enabled:
+		soft_disc(parent, Vector3(0.10, 0.035, 0.12), radius, 0.42)
 
 
 # ---------------------------------------------------------------- player ship
-static func build_player() -> Node3D:
+static func build_player(shadow_y: float = -1.16, shadow_alpha: float = 0.30) -> Node3D:
+	# No directional cast: the offset blob shadow is the altitude cue.
 	## "Vanguard" — original voxel fighter, nose toward -Z.
 	## White/blue hull, cyan canopy and engines, gold wingtips: readable
 	## against the desaturated forest at any size.
+	
 	var ship := Node3D.new()
 	var hull := Color(0.88, 0.93, 0.98)
 	var blue := Color(0.08, 0.34, 0.74)
@@ -100,12 +153,14 @@ static func build_player() -> Node3D:
 		# Engine blocks + glow.
 		box(ship, Vector3(side * 0.17, -0.02, 0.66), Vector3(0.20, 0.22, 0.30), dark)
 		box(ship, Vector3(side * 0.17, -0.02, 0.85), Vector3(0.14, 0.14, 0.08), cyan, 2.2)
-	blob_shadow(ship, 0.72)
+	cast_default = false
+	blob_shadow(ship, 0.58, shadow_y, shadow_alpha)
 	return ship
 
 
 # ------------------------------------------------------------------- enemies
 static func build_enemy(kind: String) -> Node3D:
+	
 	var root := Node3D.new()
 	match kind:
 		"drone":
@@ -154,7 +209,8 @@ static func build_enemy(kind: String) -> Node3D:
 			for side in [-1.0, 1.0]:
 				box(root, Vector3(side * 0.48, -0.03, 0.08), Vector3(0.40, 0.10, 0.44), body)
 				box(root, Vector3(side * 0.70, 0.0, 0.14), Vector3(0.10, 0.10, 0.20), gold, 1.2)
-	blob_shadow(root, 0.62 if kind != "heavy" else 1.0)
+	cast_default = false
+	blob_shadow(root, 0.50 if kind != "heavy" else 0.82)
 	return root
 
 
@@ -162,6 +218,7 @@ static func build_enemy(kind: String) -> Node3D:
 static func build_boss() -> Node3D:
 	## "Iron Wolf" — original voxel mech-wolf: armored head, ears, snout,
 	## shoulder cannons and a glowing core. Faces +Z (toward the player).
+	
 	var root := Node3D.new()
 	var armor := Color(0.27, 0.33, 0.44)
 	var dark := Color(0.18, 0.22, 0.30)
@@ -204,35 +261,45 @@ static func build_boss() -> Node3D:
 	for i in 4:
 		box(root, Vector3(0, 0.95, -0.45 - float(i) * 0.34),
 			Vector3(0.16, 0.42 - float(i) * 0.06, 0.16), steel)
-	blob_shadow(root, 1.9, -0.78)
+	cast_default = false
+	blob_shadow(root, 1.55, -1.42, 0.34)
 	return root
 
 
 # ------------------------------------------------------------------- scenery
 static func build_tree(rng: RandomNumberGenerator) -> Node3D:
+	cast_default = true
 	var tree := Node3D.new()
 	var trunk := Color(0.32, 0.22, 0.14)
 	var greens := [Color(0.11, 0.33, 0.16), Color(0.15, 0.41, 0.19), Color(0.09, 0.28, 0.14)]
 	var g: Color = greens[rng.randi_range(0, greens.size() - 1)]
 	var h := rng.randf_range(0.75, 1.25)
 	box(tree, Vector3(0, 0.28 * h, 0), Vector3(0.16, 0.56 * h, 0.16), trunk)
+	# Gradient-darkened canopy base: cheap AO inside the foliage mass.
+	box(tree, Vector3(0, 0.50 * h, 0), Vector3(0.70, 0.22, 0.70), g.darkened(0.38))
 	box(tree, Vector3(0, 0.72 * h, 0), Vector3(0.78, 0.55, 0.78), g)
 	box(tree, Vector3(0.10, 1.05 * h, -0.06), Vector3(0.56, 0.45, 0.56), g.lightened(0.08))
 	box(tree, Vector3(-0.06, 1.32 * h, 0.05), Vector3(0.34, 0.34, 0.34), g.lightened(0.16))
+	cast_default = false
+	contact_shadow(tree, 0.62)
 	return tree
 
 
 static func build_rock(rng: RandomNumberGenerator) -> Node3D:
+	cast_default = true
 	var rock := Node3D.new()
 	var gray := Color(0.42, 0.45, 0.48)
 	var s := rng.randf_range(0.35, 0.8)
 	box(rock, Vector3(0, s * 0.32, 0), Vector3(s, s * 0.65, s * 0.85), gray)
 	box(rock, Vector3(s * 0.28, s * 0.62, -s * 0.1), Vector3(s * 0.55, s * 0.45, s * 0.5), gray.lightened(0.1))
+	cast_default = false
+	contact_shadow(rock, s * 0.85)
 	return rock
 
 
 static func build_watchtower() -> Node3D:
 	## Landmark: wooden watchtower that scrolls past on the forest edge.
+	cast_default = true
 	var tower := Node3D.new()
 	var wood := Color(0.45, 0.32, 0.20)
 	var dark_wood := Color(0.34, 0.24, 0.15)
@@ -246,4 +313,6 @@ static func build_watchtower() -> Node3D:
 	box(tower, Vector3(0, 2.62, 0), Vector3(0.72, 0.26, 0.72), Color(0.62, 0.32, 0.20))
 	box(tower, Vector3(0, 2.86, 0), Vector3(0.12, 0.30, 0.12), dark_wood)
 	box(tower, Vector3(0.22, 2.92, 0), Vector3(0.34, 0.16, 0.04), Color(0.95, 0.75, 0.25), 0.4)
+	cast_default = false
+	contact_shadow(tower, 0.95)
 	return tower
