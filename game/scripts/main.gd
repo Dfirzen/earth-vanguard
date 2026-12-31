@@ -16,9 +16,25 @@ const VignetteShader := preload("res://shaders/vignette.gdshader")
 
 enum State { HANGAR, PLAYING, PAUSED, GAME_OVER, VICTORY }
 
-const TERRAIN_SPEED := 6.2
-const TERRAIN_SPEED_ALTITUDE := 3.6 # ground far below: scrolls much slower
-const CLOUD_SPEED := 10.6 # cloud layer races past under the ship
+
+## Radial cooldown sweep drawn over a round ability button: a bright arc
+## that drains clockwise while the ability recharges.
+class CooldownRing:
+	extends Control
+	var fraction := 0.0 # 1 = just used, 0 = ready
+	var ring_color := Color(1, 1, 1, 0.9)
+
+	func _draw() -> void:
+		if fraction <= 0.001:
+			return
+		var center := size / 2.0
+		var radius := minf(size.x, size.y) / 2.0 - 5.0
+		draw_arc(center, radius, -PI / 2.0,
+			-PI / 2.0 + TAU * clampf(fraction, 0.0, 1.0), 48, ring_color, 7.0, true)
+
+const TERRAIN_SPEED := 7.2 # v2 pace: +16% (Diego: um pouco mais rápido)
+const TERRAIN_SPEED_ALTITUDE := 4.2 # ground far below: scrolls much slower
+const CLOUD_SPEED := 12.4 # cloud layer races past under the ship
 const CLOUD_POOL := 26
 const CHUNK_LENGTH := 6.0
 const CHUNK_COUNT := 9
@@ -58,6 +74,7 @@ var rng := RandomNumberGenerator.new()
 
 var terrain_chunks: Array = []
 var chunk_counter := 0
+var next_far_chunk_index := -1 # recycled chunks continue the sequence
 var hangar_ship: Node3D
 var player: Node3D
 var shield_bubble: MeshInstance3D
@@ -95,6 +112,12 @@ var shots_started_ms := 0
 
 
 func _ready() -> void:
+	# Vertical on phones (Diego playtest v2: v1 opened horizontal because
+	# the handheld orientation was a string and Godot fell back to
+	# landscape). Project setting is the int enum 1 (portrait) now;
+	# enforce at runtime too. Desktop windows stay free/responsive.
+	if OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios"):
+		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_PORTRAIT)
 	rng.randomize()
 	_parse_args()
 	_load_profile()
@@ -268,30 +291,43 @@ func _fill_chunk(chunk: Node3D, index: int) -> void:
 			Vector3(local_rng.randf_range(0.9, 2.2), 0.03, local_rng.randf_range(0.7, 1.6)) * (0.65 if altitude_enabled else 1.0),
 			_haze(Color(0.26, 0.48, 0.26)) if i % 2 == 0 else _haze(Color(0.16, 0.34, 0.19)))
 	# Meandering river with sandy banks — the main speed landmark.
-	var river_x := sin(float(index) * 0.85) * 2.4
-	for seg in 3:
-		var seg_x := sin((float(index) + (float(seg) + 0.5) / 3.0) * 0.85) * 2.4
-		var seg_z := -CHUNK_LENGTH / 2.0 + (float(seg) + 0.5) * CHUNK_LENGTH / 3.0
-		Voxel.box(chunk, Vector3(seg_x, 0.02, seg_z),
-			Vector3(1.25 if altitude_enabled else 2.05, 0.05, CHUNK_LENGTH / 3.0 + 0.06), _haze(Color(0.72, 0.63, 0.43)))
-		var water := Voxel.box(chunk, Vector3(seg_x, 0.05, seg_z),
-			Vector3(0.92 if altitude_enabled else 1.55, 0.05, CHUNK_LENGTH / 3.0 + 0.06), Color(0.07, 0.42, 0.58), 0.10)
+	# Continuous ribbon (v2 fix): rotated segments join exact sample
+	# points of Data.river_point(), whose endpoints are shared between
+	# neighbouring chunks, so the river never breaks at a joint.
+	var bank_w := 1.25 if altitude_enabled else 2.05
+	var water_w := 0.92 if altitude_enabled else 1.55
+	for seg in 6:
+		var z0 := -CHUNK_LENGTH / 2.0 + float(seg) * CHUNK_LENGTH / 6.0
+		var z1 := z0 + CHUNK_LENGTH / 6.0
+		var p0 := Data.river_point(index, z0, CHUNK_LENGTH)
+		var p1 := Data.river_point(index, z1, CHUNK_LENGTH)
+		var mid := (p0 + p1) / 2.0
+		var seg_len := p0.distance_to(p1) + 0.22 # overlap kills hairline gaps
+		var yaw := atan2(p1.x - p0.x, p1.y - p0.y)
+		var bank := Voxel.box(chunk, Vector3(mid.x, 0.02, mid.y),
+			Vector3(bank_w, 0.05, seg_len), _haze(Color(0.72, 0.63, 0.43)))
+		bank.rotation.y = yaw
+		var water := Voxel.box(chunk, Vector3(mid.x, 0.05, mid.y),
+			Vector3(water_w, 0.05, seg_len), Color(0.07, 0.42, 0.58), 0.10)
+		water.rotation.y = yaw
 		if water_material != null:
 			water.material_override = water_material
-	for i in 3: # foam flecks
-		Voxel.box(chunk, Vector3(river_x + local_rng.randf_range(-0.5, 0.5), 0.09,
-			local_rng.randf_range(-2.8, 2.8)), Vector3(0.34, 0.03, 0.16),
-			Color(0.85, 0.95, 0.98), 0.25)
+	for i in 3: # foam flecks, riding the actual center line
+		var foam_z := local_rng.randf_range(-2.8, 2.8)
+		var foam_x := Data.river_point(index, foam_z, CHUNK_LENGTH).x
+		Voxel.box(chunk, Vector3(foam_x + local_rng.randf_range(-0.28, 0.28), 0.09,
+			foam_z), Vector3(0.34, 0.03, 0.16), Color(0.85, 0.95, 0.98), 0.25)
 	# Trees, denser toward the edges so the play corridor stays readable.
 	for i in (46 if altitude_enabled else 22):
 		var tx := local_rng.randf_range(-11.5, 11.5)
-		if absf(tx - river_x) < (0.85 if altitude_enabled else 1.45):
+		var tz := local_rng.randf_range(-2.9, 2.9)
+		if absf(tx - Data.river_point(index, tz, CHUNK_LENGTH).x) < (0.85 if altitude_enabled else 1.45):
 			continue
 		if absf(tx) < 4.6 and local_rng.randf() < 0.55:
 			continue
 		var tree := Voxel.build_tree(local_rng)
 		tree.scale = Vector3.ONE * scenery * local_rng.randf_range(0.85, 1.25)
-		tree.position = Vector3(tx, 0, local_rng.randf_range(-2.9, 2.9))
+		tree.position = Vector3(tx, 0, tz)
 		chunk.add_child(tree)
 	for i in (6 if altitude_enabled else 4):
 		var rock := Voxel.build_rock(local_rng)
@@ -306,10 +342,10 @@ func _fill_chunk(chunk: Node3D, index: int) -> void:
 			local_rng.randf_range(-2.9, 2.9)), Vector3.ONE * (0.08 if altitude_enabled else 0.13),
 			flower_colors[i % flower_colors.size()], 0.15)
 	# Occasional landmark.
-	if index % 5 == 3:
+	if posmod(index, 5) == 3:
 		var tower := Voxel.build_watchtower()
 		tower.scale = Vector3.ONE * (0.55 if altitude_enabled else 1.0)
-		tower.position = Vector3(-5.6 if (index / 5) % 2 == 0 else 5.6, 0, 0.4)
+		tower.position = Vector3(-5.6 if posmod(index / 5, 2) == 0 else 5.6, 0, 0.4)
 		chunk.add_child(tower)
 
 
@@ -318,8 +354,10 @@ func _scroll_terrain(delta: float, speed: float) -> void:
 		chunk.position.z += speed * delta
 		if chunk.position.z > 13.5:
 			chunk.position.z -= CHUNK_LENGTH * CHUNK_COUNT
-			_fill_chunk(chunk, chunk_counter)
-			chunk_counter += 1
+			# Recycled chunk lands at the far end: it must continue the
+			# index sequence downward, or the river/scenery jumps (v1 bug).
+			_fill_chunk(chunk, next_far_chunk_index)
+			next_far_chunk_index -= 1
 
 
 # ------------------------------------------------------- altitude and quality
@@ -723,18 +761,49 @@ func _build_ui() -> void:
 	ui["boss_bar"] = boss_bar
 	ui["boss_name"] = _label(hud, "", 20, Color(1.0, 0.80, 0.70))
 	ui["warning"] = _label(hud, "", 40, Color(1.0, 0.42, 0.36))
-	var abilities := HBoxContainer.new()
-	abilities.add_theme_constant_override("separation", 12)
+	# Big ROUND thumb buttons in the bottom-right corner (Diego v2):
+	# EMP largest in the very corner, shield left, missiles above.
+	# Semi-transparent so the action stays visible behind them.
+	var abilities := Control.new()
+	abilities.set_anchors_preset(Control.PRESET_FULL_RECT)
 	abilities.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(abilities)
 	ui["abilities"] = abilities
 	ui["ability_btns"] = {}
+	ui["ability_rings"] = {}
+	ui["ability_cd"] = {}
+	var ability_look := {
+		"emp": ["⚡", "EMP", Color(0.05, 0.45, 0.62, 0.78)],
+		"shield": ["🛡", "ESCUDO", Color(0.05, 0.42, 0.34, 0.78)],
+		"missiles": ["🚀", "MÍSSEIS", Color(0.62, 0.30, 0.05, 0.78)],
+	}
 	for ability in ["emp", "shield", "missiles"]:
-		var b := _button(abilities, "", 17, Color(0.10, 0.28, 0.42, 0.92))
-		b.custom_minimum_size = Vector2(92, 76)
+		var look: Array = ability_look[ability]
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		var bg: Color = look[2]
+		b.add_theme_stylebox_override("normal",
+			_style(bg, 999, Color(1, 1, 1, 0.75), 3))
+		b.add_theme_stylebox_override("hover",
+			_style(bg.lightened(0.18), 999, Color(1, 1, 1, 0.9), 3))
+		b.add_theme_stylebox_override("pressed",
+			_style(bg.darkened(0.18), 999, Color(1, 1, 1, 0.95), 4))
 		var key: String = ability
 		b.pressed.connect(func() -> void: use_ability(key))
+		abilities.add_child(b)
+		var face := _label(b, "%s\n%s" % [look[0], look[1]], 20, Color.WHITE)
+		face.set_anchors_preset(Control.PRESET_FULL_RECT)
+		face.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var ring := CooldownRing.new()
+		ring.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(ring)
+		var cd_label := _label(b, "", 30, Color(1, 1, 1, 0.95))
+		cd_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+		cd_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		ui["ability_btns"][ability] = b
+		ui["ability_rings"][ability] = ring
+		ui["ability_cd"][ability] = cd_label
 	var flash := ColorRect.new()
 	flash.color = Color(1, 0.2, 0.2, 0)
 	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -799,9 +868,16 @@ func _apply_responsive() -> void:
 	ui["boss_name"].size = Vector2(bar_w, 30)
 	ui["warning"].position = Vector2(0, h * 0.30)
 	ui["warning"].size = Vector2(w, 56)
-	var abilities: HBoxContainer = ui["abilities"]
-	abilities.position = Vector2(w - 374, h - 104)
-	abilities.size = Vector2(358, 84)
+	# Round ability cluster: layout math is pure/tested in logic.gd.
+	var layout := Logic.ability_button_layout(Vector2(w, h))
+	for ability in layout.keys():
+		var rect: Rect2 = layout[ability]
+		var btn: Button = ui["ability_btns"][ability]
+		btn.position = rect.position
+		btn.size = rect.size
+		var face := btn.get_child(0) as Label
+		face.add_theme_font_size_override("font_size",
+			22 if ability == "emp" else 18)
 	var opanel: PanelContainer = ui["overlay_panel"]
 	var ow := minf(520.0, w - 40.0)
 	opanel.size = Vector2(ow, 0)
@@ -819,7 +895,7 @@ func _show_hangar() -> void:
 	ui["hud"].visible = false
 	ui["overlay"].visible = false
 	ui["hangar_high"].text = "Recorde: %d" % high_score
-	audio.start_music()
+	audio.play_music("menu")
 
 
 func start_run() -> void:
@@ -841,7 +917,7 @@ func start_run() -> void:
 	ui["hud"].visible = true
 	ui["warning"].text = ""
 	state = State.PLAYING
-	audio.start_music()
+	audio.play_music("forest")
 	_update_hud()
 
 
@@ -885,6 +961,7 @@ func _show_overlay(title: String, body: String, primary_text: String,
 
 func _game_over() -> void:
 	state = State.GAME_OVER
+	audio.play_music("menu")
 	_save_high_score()
 	audio.play("big_explosion", -3.0)
 	_show_overlay("MISSÃO ENCERRADA",
@@ -895,6 +972,7 @@ func _game_over() -> void:
 
 func _victory() -> void:
 	state = State.VICTORY
+	audio.play_music("menu")
 	run["finished"] = true
 	_save_high_score()
 	_show_overlay("FLORESTA LIBERADA!",
@@ -1024,8 +1102,8 @@ func _process(delta: float) -> void:
 	_update_wind_streaks(delta)
 	match state:
 		State.HANGAR:
-			_scroll_terrain(delta, 1.3 if altitude_enabled else 2.2)
-			_scroll_clouds(delta, 4.4)
+			_scroll_terrain(delta, 1.5 if altitude_enabled else 2.6)
+			_scroll_clouds(delta, 5.2)
 			hangar_ship.position.y = 0.85 + sin(elapsed * 1.6) * 0.10
 			hangar_ship.rotation.y = sin(elapsed * 0.55) * 0.38
 			hangar_ship.rotation.z = sin(elapsed * 0.8) * 0.05
@@ -1073,9 +1151,9 @@ func _update_player(delta: float) -> void:
 	var kb := _keyboard_vector()
 	if kb.length() > 0.05:
 		pointer_active = false
-		player_target.x = clampf(player_target.x + kb.x * 7.5 * delta,
+		player_target.x = clampf(player_target.x + kb.x * 8.6 * delta,
 			-Data.PLAYFIELD_HALF_WIDTH, Data.PLAYFIELD_HALF_WIDTH)
-		player_target.z = clampf(player_target.z + kb.y * 6.5 * delta,
+		player_target.z = clampf(player_target.z + kb.y * 7.5 * delta,
 			Data.PLAYER_Z_MIN, Data.PLAYER_Z_MAX)
 	var previous_x := player_pos.x
 	var follow := 1.0 - exp(-14.0 * delta * sensitivity)
@@ -1103,10 +1181,10 @@ func _update_player(delta: float) -> void:
 	# Auto-fire.
 	fire_timer -= delta
 	if fire_timer <= 0.0 and end_timer < 0.0:
-		fire_timer = 0.13
+		fire_timer = 0.115
 		for offset in Logic.bullet_streams(int(run["power"])):
 			_spawn_player_bullet(player_pos + Vector3(float(offset), 0.05, -0.95),
-				Vector3(float(offset) * 1.5, 0, -17.0))
+				Vector3(float(offset) * 1.5, 0, -19.5))
 		audio.play("shoot", -16.0)
 	# Timers / invulnerability blink.
 	invuln_timer = maxf(0.0, invuln_timer - delta)
@@ -1194,9 +1272,9 @@ func _update_enemies(delta: float) -> void:
 				e["fire"] = float(spec["fire_interval"]) * rng.randf_range(0.9, 1.15)
 				if e["kind"] == "heavy":
 					for spread in [-0.32, 0.0, 0.32]:
-						_fire_enemy_bullet(pos + Vector3(0, 0, 0.8), spread, 3.6)
+						_fire_enemy_bullet(pos + Vector3(0, 0, 0.8), spread, 4.2)
 				else:
-					_fire_enemy_bullet(pos + Vector3(0, 0, 0.7), 0.0, 4.3)
+					_fire_enemy_bullet(pos + Vector3(0, 0, 0.7), 0.0, 5.0)
 		if pos.z > Data.DESPAWN_Z:
 			node.queue_free()
 			enemies.remove_at(i)
@@ -1468,6 +1546,7 @@ func _spawn_boss() -> void:
 		"t": 0.0, "attack": 1.6, "pattern": 0, "burst": 0, "burst_timer": 0.0,
 		"flash": 0.0, "enraged": false, "summon": 6.0,
 	}
+	audio.play_music("boss")
 	ui["boss_bar"].visible = true
 	ui["boss_name"].visible = true
 	ui["boss_name"].text = "🐺 " + String(Data.BOSS["name"])
@@ -1481,7 +1560,7 @@ func _update_boss(delta: float) -> void:
 	var t := float(boss["t"])
 	var enraged: bool = boss["enraged"]
 	if node.position.z < float(Data.BOSS["hover_z"]):
-		node.position.z += 1.9 * delta
+		node.position.z += 2.2 * delta
 	else:
 		node.position.x = sin(t * (0.62 if enraged else 0.45)) * 2.35
 		node.position.z = float(Data.BOSS["hover_z"]) + sin(t * 0.9) * 0.35
@@ -1505,7 +1584,7 @@ func _update_boss(delta: float) -> void:
 			boss["burst"] = int(boss["burst"]) - 1
 			boss["burst_timer"] = 0.16
 			for side in [-1.55, 1.55]:
-				_fire_enemy_bullet(node.position + Vector3(side, 0, 1.0), 0.0, 4.7)
+				_fire_enemy_bullet(node.position + Vector3(side, 0, 1.0), 0.0, 5.5)
 	# Pattern cycle: aimed bursts -> fan -> (rage) radial ring.
 	boss["attack"] = float(boss["attack"]) - delta
 	if float(boss["attack"]) <= 0.0 and node.position.z > -9.5:
@@ -1515,19 +1594,19 @@ func _update_boss(delta: float) -> void:
 			0:
 				boss["burst"] = 3 if enraged else 2
 				boss["burst_timer"] = 0.0
-				boss["attack"] = 2.6 if enraged else 3.2
+				boss["attack"] = 2.3 if enraged else 2.8
 			1:
 				var count := 9 if enraged else 7
 				for i in count:
 					var spread := lerpf(-0.55, 0.55, float(i) / float(count - 1))
-					_fire_enemy_bullet(node.position + Vector3(0, 0, 1.25), spread, 3.9)
-				boss["attack"] = 3.0 if enraged else 3.6
+					_fire_enemy_bullet(node.position + Vector3(0, 0, 1.25), spread, 4.6)
+				boss["attack"] = 2.6 if enraged else 3.2
 			2:
 				for i in 18:
 					var angle := TAU * float(i) / 18.0 + t
 					_spawn_enemy_bullet(node.position + Vector3(0, 0, 0.6),
-						Vector3(sin(angle), 0, cos(angle)) * 3.1)
-				boss["attack"] = 3.4
+						Vector3(sin(angle), 0, cos(angle)) * 3.6)
+				boss["attack"] = 3.0
 	if enraged:
 		boss["summon"] = float(boss["summon"]) - delta
 		if float(boss["summon"]) <= 0.0:
@@ -1711,16 +1790,18 @@ func _update_hud() -> void:
 		hearts += "♥"
 	ui["hearts"].text = "VIDAS " + (hearts if hearts != "" else "—")
 	ui["power"].text = "POWER Lv %d   🪙 %d" % [int(run["power"]), int(run["coins"])]
-	var labels := {"emp": "Q · EMP", "shield": "W · ESCUDO", "missiles": "E · MÍSSEIS"}
-	for ability in labels.keys():
+	for ability in ["emp", "shield", "missiles"]:
 		var b: Button = ui["ability_btns"][ability]
 		var cd := float(run["cooldowns"].get(ability, 0.0))
-		if cd > 0.0:
-			b.text = "%s\n%.0fs" % [labels[ability], ceil(cd)]
-			b.disabled = true
-		else:
-			b.text = labels[ability] + "\nPRONTO"
-			b.disabled = false
+		var total := float(Logic.ABILITIES[ability]["cooldown"])
+		var ring: CooldownRing = ui["ability_rings"][ability]
+		ring.fraction = clampf(cd / total, 0.0, 1.0)
+		ring.queue_redraw()
+		var cd_label: Label = ui["ability_cd"][ability]
+		cd_label.text = "%.0f" % ceil(cd) if cd > 0.0 else ""
+		# Dim while recharging, full glow when ready. Button stays
+		# enabled so colors survive; logic rejects early triggers.
+		b.modulate = Color(0.62, 0.68, 0.74, 0.9) if cd > 0.0 else Color.WHITE
 
 
 # ------------------------------------------------------- smoke test / captures

@@ -186,5 +186,65 @@ func _initialize() -> void:
 	check(float(low["cloud_scale"]) < float(high["cloud_scale"]),
 		"Baixo clouds are smaller than Alto clouds")
 
+	# v2 portrait lock: Godot 4.8 handheld orientation is an int enum
+	# (1 = portrait). The v1 string value silently fell back to
+	# landscape in the Android manifest (screenOrientation=0).
+	check(int(ProjectSettings.get_setting(
+		"display/window/handheld/orientation", 0)) == 1,
+		"handheld orientation enum is 1 (portrait) for Android export")
+
+	# v2 round thumb buttons: big, circular, corner-anchored, no clipping.
+	var layout := Logic.ability_button_layout(Vector2(720, 1280))
+	var layout_ok := true
+	for ability in layout.keys():
+		var rect: Rect2 = layout[ability]
+		if rect.position.x < 0.0 or rect.position.y < 0.0 \
+				or rect.end.x > 720.0 or rect.end.y > 1280.0:
+			layout_ok = false
+		if absf(rect.size.x - rect.size.y) > 0.01:
+			layout_ok = false # square bounds = true circle
+	check(layout_ok, "ability buttons fit portrait screen, circular bounds")
+	check((layout["emp"] as Rect2).size.x >= 140.0,
+		"EMP thumb button is big (>=140px on 720 wide)")
+	check((layout["shield"] as Rect2).size.x >= 110.0
+		and (layout["missiles"] as Rect2).size.x >= 110.0,
+		"shield/missiles thumb buttons are big (>=110px)")
+	check((layout["emp"] as Rect2).end.x >= 720.0 - 24.0
+		and (layout["emp"] as Rect2).end.y >= 1280.0 - 24.0,
+		"EMP sits in the bottom-right corner")
+	var layout_land := Logic.ability_button_layout(Vector2(1280, 720))
+	var land_ok := true
+	for ability in layout_land.keys():
+		var rect: Rect2 = layout_land[ability]
+		if rect.position.x < 0.0 or rect.position.y < 0.0 \
+				or rect.end.x > 1280.0 or rect.end.y > 720.0:
+			land_ok = false
+	check(land_ok, "ability buttons fit landscape desktop too")
+
+	# v2 pace: faster than v1, opening still gentle (checked above).
+	check(float(Data.ENEMIES["drone"]["speed"]) >= 3.0
+		and float(Data.ENEMIES["kamikaze"]["speed"]) >= 3.9,
+		"enemy speeds raised ~18% for v2 pace")
+	check(Data.BOSS_TIME <= 60.0, "boss arrives sooner (58s, was 66s)")
+
+	# v2 river continuity: shared endpoints across chunk joints, gentle
+	# lateral steps between samples, far (negative) recycled indices too.
+	var river_ok := true
+	for idx in range(-40, 40):
+		var end_x := Data.river_point(idx, 3.0).x
+		var next_start_x := Data.river_point(idx + 1, -3.0).x
+		if absf(end_x - next_start_x) > 0.0001:
+			river_ok = false
+	check(river_ok, "river endpoints match across every chunk joint")
+	var step_ok := true
+	var prev_x := Data.river_point(-9, -3.0).x
+	for idx in range(-9, 10):
+		for seg in range(1, 7):
+			var x := Data.river_point(idx, -3.0 + float(seg)).x
+			if absf(x - prev_x) > 0.45: # segment overlap covers this
+				step_ok = false
+			prev_x = x
+	check(step_ok, "river lateral steps stay small (no disconnected jumps)")
+
 	print("RESULT: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

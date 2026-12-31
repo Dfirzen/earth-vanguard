@@ -1,16 +1,22 @@
 class_name EVAudio
 extends Node
 
-## Synthesized placeholder audio. The real soundtrack will be original
-## Mureka tracks (see docs/musica-mureka-prompts.md, awaiting Diego's
-## approval of each prompt). Until then: chiptune-ish SFX and a simple
-## looping arpeggio generated in code, clearly a placeholder.
+## Audio: synthesized SFX + music hooks for the original Mureka tracks.
+## Drop looping files at res://audio/menu.ogg, res://audio/forest.ogg and
+## res://audio/boss.ogg (MP3 also accepted) and play_music() crossfades
+## between them menu -> stage -> boss. Any missing track falls back to
+## the synthesized placeholder loop, so the game never goes silent while
+## tracks are still being generated. See docs/musica-mureka-prompts.md.
 
 const SAMPLE_RATE := 22050
 
 var _players: Array[AudioStreamPlayer] = []
 var _next_player := 0
 var _music_player: AudioStreamPlayer
+var _music_player_b: AudioStreamPlayer
+var _music_on_b := false
+var _current_track := ""
+var _file_streams: Dictionary = {}
 var _streams: Dictionary = {}
 var muted := false
 var _last_shoot_ms := 0
@@ -25,6 +31,9 @@ func _ready() -> void:
 	_music_player = AudioStreamPlayer.new()
 	_music_player.volume_db = -17.0
 	add_child(_music_player)
+	_music_player_b = AudioStreamPlayer.new()
+	_music_player_b.volume_db = -40.0
+	add_child(_music_player_b)
 	_build_streams()
 
 
@@ -121,16 +130,73 @@ func play(name: String, volume_db: float = -6.0) -> void:
 	p.play()
 
 
-func start_music() -> void:
+## Music tracks: "menu" (hangar), "forest" (stage), "boss" (Iron Wolf).
+## Real files live in res://audio/<track>.ogg|.mp3 and loop; missing
+## files fall back to the synth placeholder. Crossfade ~0.9s.
+const MUSIC_VOLUME_DB := -11.0 # file tracks sit under the SFX
+const SYNTH_VOLUME_DB := -17.0
+
+
+func _track_stream(track: String) -> Dictionary:
+	if _file_streams.has(track):
+		return _file_streams[track]
+	for ext in ["ogg", "mp3"]:
+		var path := "res://audio/%s.%s" % [track, ext]
+		if ResourceLoader.exists(path):
+			var stream: AudioStream = load(path)
+			if stream is AudioStreamOggVorbis:
+				(stream as AudioStreamOggVorbis).loop = true
+			elif stream is AudioStreamMP3:
+				(stream as AudioStreamMP3).loop = true
+			var found := {"stream": stream, "volume_db": MUSIC_VOLUME_DB,
+				"from_file": true}
+			_file_streams[track] = found
+			return found
+	var fallback := {"stream": _streams["music"],
+		"volume_db": SYNTH_VOLUME_DB, "from_file": false}
+	_file_streams[track] = fallback
+	return fallback
+
+
+func has_file_track(track: String) -> bool:
+	return bool(_track_stream(track)["from_file"])
+
+
+func play_music(track: String) -> void:
+	if track == _current_track and (_music_player.playing or _music_player_b.playing):
+		return
+	_current_track = track
 	if muted:
 		return
-	if not _music_player.playing:
-		_music_player.stream = _streams["music"]
-		_music_player.play()
+	var info := _track_stream(track)
+	var incoming := _music_player_b if not _music_on_b else _music_player
+	var outgoing := _music_player if not _music_on_b else _music_player_b
+	_music_on_b = not _music_on_b
+	incoming.stream = info["stream"]
+	incoming.volume_db = -40.0
+	incoming.play()
+	var target := float(info["volume_db"])
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(incoming, "volume_db", target, 0.9)
+	if outgoing.playing:
+		tween.tween_property(outgoing, "volume_db", -40.0, 0.9)
+		tween.chain().tween_callback(outgoing.stop)
+
+
+func start_music() -> void:
+	## Back-compat: resume whatever track the game state last asked for.
+	if _current_track == "":
+		play_music("menu")
+	elif not muted and not (_music_player.playing or _music_player_b.playing):
+		var resume := _current_track
+		_current_track = ""
+		play_music(resume)
 
 
 func stop_music() -> void:
 	_music_player.stop()
+	_music_player_b.stop()
 
 
 func set_muted(value: bool) -> void:

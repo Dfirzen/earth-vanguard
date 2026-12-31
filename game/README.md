@@ -142,3 +142,21 @@ headers (or itch.io-style hosting).
 - Retry resets the entire run state through `EVLogic.reset_run()` — covered
   by a regression test, after the old version's accumulating-score bug.
 - Bullet/particle counts are pooled or capped for later bullet-hell worlds.
+
+
+## APK v2 (playtest do Diego, 2026-12-31)
+
+Correções do teste no celular: **vertical de verdade** no Android (o v1
+abriu horizontal: o valor de orientação estava como string e o Godot caiu
+para landscape; agora é o enum inteiro `1` (portrait) + trava em runtime
+no mobile, desktop
+segue responsivo), **botões de habilidade grandes e redondos** no canto
+inferior direito (EMP maior no canto, escudo à esquerda, mísseis acima,
+semitransparentes, com anel radial de cooldown), **ritmo ~15–20% mais
+rápido** (scroll, inimigos, balas e timeline 66s→58s até o boss, abertura
+ainda gentil) e **rio contínuo** (segmentos rotacionados unindo pontos
+exatos da curva, chunks reciclados continuando a sequência de índices —
+sem quebras nas emendas). Música: hooks prontos em `audio/` (menu/forest/
+boss com crossfade e fallback sintetizado); faixas Mureka entram quando
+geradas. APK v2: `EarthVanguard-v2.apk`, versionName 0.2.0 / versionCode
+2, mesma chave de assinatura do v1 (instala por cima).

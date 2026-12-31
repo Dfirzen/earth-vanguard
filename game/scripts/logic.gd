@@ -124,3 +124,23 @@ static func tick_cooldowns(state: Dictionary, delta: float) -> void:
 
 static func boss_is_enraged(hp: float, max_hp: float) -> bool:
 	return max_hp > 0.0 and hp / max_hp <= 0.35
+
+
+## Round thumb-button cluster (Diego playtest v2): big circular ability
+## buttons anchored to the bottom-right corner — EMP largest in the very
+## corner, shield to its left, missiles above it. Pure layout math so the
+## portrait no-clipping / minimum thumb size contract is unit-tested.
+## Returns {ability: Rect2} in viewport pixels.
+static func ability_button_layout(viewport: Vector2) -> Dictionary:
+	var margin := 22.0
+	var gap := 14.0
+	var d_emp := clampf(minf(viewport.x, viewport.y) * 0.20, 104.0, 156.0)
+	var d_small := d_emp * 0.84
+	var emp_pos := Vector2(viewport.x - margin - d_emp, viewport.y - margin - d_emp)
+	return {
+		"emp": Rect2(emp_pos, Vector2(d_emp, d_emp)),
+		"shield": Rect2(Vector2(emp_pos.x - gap - d_small,
+			viewport.y - margin - d_small), Vector2(d_small, d_small)),
+		"missiles": Rect2(Vector2(viewport.x - margin - d_small,
+			emp_pos.y - gap - d_small), Vector2(d_small, d_small)),
+	}

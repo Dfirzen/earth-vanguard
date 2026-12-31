@@ -111,8 +111,8 @@ static func altitude_profile(enabled: bool) -> Dictionary:
 	if enabled:
 		return {
 			"plane_y": 2.65, # flight plane height above the ground
-			"terrain_speed": 3.6, # far below = scrolls much slower
-			"cloud_speed": 10.6, # cloud layer races past under the ship
+			"terrain_speed": 4.2, # far below = scrolls much slower (v2 pace +17%)
+			"cloud_speed": 12.4, # cloud layer races past under the ship
 			"scenery_scale": 0.46, # trees/rocks/tower read far away
 			"haze": 0.22, # ground pulled toward pale blue-green air
 			"cloud_edge_alpha": 0.55,
@@ -124,7 +124,7 @@ static func altitude_profile(enabled: bool) -> Dictionary:
 		}
 	return {
 		"plane_y": 1.22,
-		"terrain_speed": 6.2,
+		"terrain_speed": 7.2, # v2 pace +16%
 		"cloud_speed": 8.8,
 		"scenery_scale": 1.0,
 		"haze": 0.0,
